@@ -237,6 +237,16 @@
 "Opt": {"spell": [{"do": "scry", "n": 1}, {"do": "draw"}], "hand": 1.3},
 "Impulse": {"spell": [{"do": "dig", "n": 4, "f": "any"}], "hand": 1.6},
 "Cryptic Serpent": {"less_self": "gy#instant | sorcery"},
-"Frogify": {"aura": {"on": "creature opp", "base": [1, 1]}, "value": 0, "note": "takes keywords and power and toughness, not triggered or other abilities"}
+"Frogify": {"aura": {"on": "creature opp", "base": [1, 1]}, "value": 0, "note": "takes keywords and power and toughness, not triggered or other abilities"},
+"Diregraf Ghoul": {"tapped": true},
+"Gorging Vulture": {"trig": [{"on": "enter_self", "do": [{"do": "mill", "n": 4}, {"do": "life", "n": 1}]}], "note": "always gains 1 life, instead of 1 for each creature card milled"},
+"Eternal Taskmaster": {"tapped": true, "trig": [{"on": "attack_self", "pay": "{2}{B}", "do": [{"do": "regrow", "f": "creature"}]}]},
+"Graveblade Marauder": {"trig": [{"on": "hit_self", "do": [{"do": "life", "n": "neg gy#creature", "who": "that_player"}]}]},
+"Hypnotic Specter": {"trig": [{"on": "hit_self", "do": [{"do": "strip", "f": "any"}]}], "note": "its controller chooses the discarded card, it is not random; only for combat damage"},
+"Raise Dead": {"spell": [{"do": "regrow", "f": "creature"}], "hand": 1.3},
+"Drown in Sorrow": {"spell": [{"do": "pump", "p": -2, "t": -2, "to": "each creature"}, {"do": "scry", "n": 1}]},
+"Languish": {"spell": [{"do": "pump", "p": -4, "t": -4, "to": "each creature"}]},
+"Doom Blade": {"spell": [{"do": "remove", "how": "destroy", "to": "creature opp nonblack"}]},
+"Weakness": {"aura": {"on": "creature opp", "p": -2, "t": -1}, "value": 0}
 }
 }

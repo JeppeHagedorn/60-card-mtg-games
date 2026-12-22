@@ -210,6 +210,19 @@ fn flying_and_double_strike() {
     t.hit(&[(v, 1)]);
     assert_eq!(t.life(1), 30);
 }
+/// A deathtouch blocker doesn't stop the trample damage: 12/12 blocked by a 1/1 deals 11.
+#[test]
+fn trample_over_a_deathtouch_blocker() {
+    let mut t = T::duel("green", "black");
+    let a = t.put(0, "Ghalta, Primal Hunger", 1);
+    let b = t.put(1, "Typhoid Rats", 1);
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].attacking = Some(1);
+    t.0.combat_damage(&[(a, 1, vec![b])]);
+    t.0.settle();
+    assert_eq!(t.life(1), 9);
+    assert_eq!((t.n(0, "Ghalta, Primal Hunger"), t.n(1, "Typhoid Rats")), (0, 0));
+}
 #[test]
 fn trample_deathtouch_lifelink() {
     let mut t = T::new();
@@ -1015,7 +1028,7 @@ fn the_web_interface_plays_the_same_games() {
     use serde_json::Value;
     let ask = |q: &str| serde_json::from_str::<Value>(&crate::web::answer(q)).unwrap();
     let m = ask(r#"{"cmd": "meta"}"#);
-    assert_eq!(m["decks"].as_array().unwrap().len(), 13);
+    assert_eq!(m["decks"].as_array().unwrap().len(), 14);
     let r = ask(r#"{"cmd": "run", "decks": ["green", "red"], "seed": 1, "n": 20}"#);
     assert_eq!(r["wins"][0].as_u64().unwrap() + r["wins"][1].as_u64().unwrap() + r["open"].as_u64().unwrap(), 20);
     // the same deck as a list of cards gives the same games
@@ -1096,6 +1109,14 @@ fn new_deck_cards() {
     t.0.dmg_player(0, 3, &v, true);
     t.0.settle();
     assert_eq!(t.0.bf.iter().filter(|m| m.ctrl == 0 && t.0.def(m.card).token).count(), 3);
+}
+#[test]
+fn nonblack_means_not_black() {
+    let mut t = T::duel("green", "black");
+    let (g, b) = (t.put(0, "Kalonian Tusker", 1), t.put(1, "Typhoid Rats", 1));
+    let f = crate::db::Filter::try_from("creature nonblack".to_string()).unwrap();
+    let fits = |id| t.0.fits(&f, &t.0.view(t.0.idx(id).unwrap()), 0, 0);
+    assert!(fits(g) && !fits(b));
 }
 /// Cards from the maybeboards that no deck plays.
 #[test]

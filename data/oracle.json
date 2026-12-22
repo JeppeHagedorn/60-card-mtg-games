@@ -240,6 +240,13 @@
   "type": "Sorcery",
   "text": "You gain X life if {G} was spent to cast this spell and X life if {W} was spent to cast this spell. (Do both if {G}{W} was spent.)"
  },
+ "Diregraf Ghoul": {
+  "cost": "{B}",
+  "type": "Creature — Zombie",
+  "power": "2",
+  "toughness": "2",
+  "text": "This creature enters tapped."
+ },
  "Disintegrate": {
   "cost": "{X}{R}",
   "type": "Sorcery",
@@ -254,6 +261,11 @@
   "cost": "{B}{B}",
   "type": "Sorcery",
   "text": "Target player reveals their hand. You choose a nonland card from it. That player discards that card."
+ },
+ "Doom Blade": {
+  "cost": "{1}{B}",
+  "type": "Instant",
+  "text": "Destroy target nonblack creature."
  },
  "Doom Whisperer": {
   "cost": "{3}{B}{B}",
@@ -333,6 +345,11 @@
   "toughness": "*",
   "text": "Hexproof\nDrove of Elves's power and toughness are each equal to the number of green permanents you control."
  },
+ "Drown in Sorrow": {
+  "cost": "{1}{B}{B}",
+  "type": "Sorcery",
+  "text": "All creatures get -2/-2 until end of turn. Scry 1. (Look at the top card of your library. You may put that card on the bottom.)"
+ },
  "Electrostatic Infantry": {
   "cost": "{1}{R}",
   "type": "Creature — Dwarf Wizard",
@@ -373,6 +390,13 @@
   "cost": "{1}{U}",
   "type": "Instant",
   "text": "Counter target creature spell."
+ },
+ "Eternal Taskmaster": {
+  "cost": "{1}{B}",
+  "type": "Creature — Zombie",
+  "power": "2",
+  "toughness": "3",
+  "text": "This creature enters tapped.\nWhenever this creature attacks, you may pay {2}{B}. If you do, return target creature card from your graveyard to your hand."
  },
  "Ever After": {
   "cost": "{4}{B}{B}",
@@ -531,6 +555,13 @@
   "toughness": "3",
   "text": "Flying\nMyriad (Whenever this creature attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. Exile the tokens at end of combat.)\nWhenever this creature deals combat damage to a player, create a Treasure token."
  },
+ "Gorging Vulture": {
+  "cost": "{2}{B}",
+  "type": "Creature — Bird",
+  "power": "2",
+  "toughness": "2",
+  "text": "Flying\nWhen this creature enters, mill four cards. You gain 1 life for each creature card milled this way. (To mill four cards, put the top four cards of your library into your graveyard.)"
+ },
  "Grab the Prize": {
   "cost": "{1}{R}",
   "type": "Sorcery",
@@ -540,6 +571,13 @@
   "cost": "",
   "type": "Land — Desert",
   "text": "{T}: Add {C}.\n{1}, {T}, Sacrifice this land: Put a -1/-1 counter on target creature. Activate only as a sorcery."
+ },
+ "Graveblade Marauder": {
+  "cost": "{2}{B}",
+  "type": "Creature — Human Warrior",
+  "power": "1",
+  "toughness": "4",
+  "text": "Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)\nWhenever this creature deals combat damage to a player, that player loses life equal to the number of creature cards in your graveyard."
  },
  "Guardians of Meletis": {
   "cost": "{3}",
@@ -600,6 +638,13 @@
   "power": "0",
   "toughness": "6",
   "text": "Defender, flying"
+ },
+ "Hypnotic Specter": {
+  "cost": "{1}{B}{B}",
+  "type": "Creature — Specter",
+  "power": "2",
+  "toughness": "2",
+  "text": "Flying\nWhenever this creature deals damage to an opponent, that player discards a card at random."
  },
  "Impulse": {
   "cost": "{1}{U}",
@@ -671,6 +716,11 @@
   "power": "2",
   "toughness": "2",
   "text": "When this creature enters, create two 1/1 white Soldier creature tokens.\n{W}, Sacrifice a Soldier: Prevent all combat damage that would be dealt this turn."
+ },
+ "Languish": {
+  "cost": "{2}{B}{B}",
+  "type": "Sorcery",
+  "text": "All creatures get -4/-4 until end of turn."
  },
  "Lathliss, Dragon Queen": {
   "cost": "{4}{R}{R}",
@@ -884,6 +934,11 @@
   "power": "2",
   "toughness": "2",
   "text": "Magecraft — Whenever you cast or copy an instant or sorcery spell, put a +1/+1 counter on this creature."
+ },
+ "Raise Dead": {
+  "cost": "{B}",
+  "type": "Sorcery",
+  "text": "Return target creature card from your graveyard to your hand."
  },
  "Raise the Alarm": {
   "cost": "{1}{W}",
@@ -1260,6 +1315,11 @@
   "toughness": "4",
   "text": "Whenever this creature or another creature you control dies, target opponent loses 1 life and you gain 1 life.",
   "colors": "B"
+ },
+ "Weakness": {
+  "cost": "{B}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEnchanted creature gets -2/-1."
  },
  "Whispers of the Muse": {
   "cost": "{U}",

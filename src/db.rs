@@ -108,6 +108,7 @@ pub struct F {
     pub tribe: bool,
     pub counters: bool,
     pub colors: u8,
+    pub not_colors: u8,
     pub colorless: bool,
     pub pow: (i32, i32),
     pub tough: (i32, i32),
@@ -139,6 +140,7 @@ fn parse_f(s: &str) -> Result<F, String> {
         if let Some(b) = type_bit(t) { f.types |= b; continue }
         if let Some(b) = keyword(t) { f.kw |= b; continue }
         if let Some(b) = color_bit(t) { f.colors |= b; continue }
+        if let Some(b) = non.and_then(color_bit) { f.not_colors |= b; continue }
         if let Some(b) = non.and_then(type_bit) { f.not_types |= b; continue }
         if let Some(b) = non.and_then(keyword) { f.not_kw |= b; continue }
         match t {

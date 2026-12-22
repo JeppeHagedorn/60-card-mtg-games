@@ -15,7 +15,7 @@ const CARDS: &str = include_str!("../data/cards.json");
 const POOL: &str = include_str!("../data/pool.json");
 const MULLIGANS: &str = include_str!("../data/mulligans.json");
 macro_rules! decks { ($($s:literal),*) => { [$(($s, include_str!(concat!("../data/decks/", $s, ".json")))),*] } }
-pub const DECKS: [(&str, &str); 13] = decks!["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "white2", "white3", "blue2", "bant2"];
+pub const DECKS: [(&str, &str); 14] = decks!["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "white2", "white3", "black2", "blue2", "bant2"];
 
 impl Game {
     /// Keeps the table for the replay; copies made to try something have no log and skip this.

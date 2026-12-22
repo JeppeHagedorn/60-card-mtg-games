@@ -17,7 +17,7 @@ Written in Rust; the engine is adapted from a Commander pod simulator.
 | `izzet` | #8 spellslinger, copy loops | 5 / 14 |
 | `bant` | #9 defenders, Freed from the Real loops | 6 / 16 |
 
-Variants: `white2` (White as listed on TappedOut), `white3` (softer), `blue2` and `bant2` (stronger); see "A fairer field".
+Variants: `white2` (White as listed on TappedOut), `white3` and `black2` (softer), `blue2` and `bant2` (stronger); see "A fairer field".
 
 ## Use
 ```
@@ -74,23 +74,24 @@ Monte Carlo beats the default pilot in mirrors (150 games, ±8, before the mulli
 With it Golgari gains about 10 points and Izzet 6, White and Black lose 4-5, but White stays first and Bant last.
 
 ### A fairer field
-`white3` is White's TappedOut list with 2 Angelic Gift for 2 Veteran Swordsmith. `blue2` has 2 Cryptic Serpent for 2 Jalum Tome.
+`white3` is White's TappedOut list with 2 Angelic Gift for 2 Veteran Swordsmith. `black2` has 2 Gorging Vulture
+and 2 Raise Dead for 2 Vampire Nighthawk and 2 Royal Assassin. `blue2` has 2 Cryptic Serpent for 2 Jalum Tome.
 `bant2` has 3 Wall of Blossoms and 3 Wall of Omens for 3 Portcullis Vine and 3 Jeskai Barricade.
 Default pilot, 3,000 games per pair (±1.8 points):
 
-| | green | red | white3 | black | blue2 | golgari | orzhov | izzet | bant2 | mean |
+| | green | red | white3 | black2 | blue2 | golgari | orzhov | izzet | bant2 | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 56 | 52 | 31 | 53 | 57 | 56 | 66 | 55 | 53 |
-| red | 44 | - | 48 | 40 | 54 | 63 | 42 | 52 | 48 | 49 |
-| white3 | 48 | 52 | - | 38 | 52 | 64 | 53 | 61 | 59 | 54 |
-| black | 69 | 60 | 62 | - | 60 | 66 | 57 | 54 | 75 | 63 |
-| blue2 | 47 | 46 | 48 | 40 | - | 62 | 48 | 62 | 63 | 52 |
-| golgari | 43 | 37 | 36 | 34 | 38 | - | 43 | 41 | 68 | 43 |
-| orzhov | 44 | 58 | 47 | 43 | 52 | 57 | - | 54 | 54 | 51 |
-| izzet | 34 | 48 | 39 | 46 | 38 | 59 | 46 | - | 59 | 46 |
-| bant2 | 45 | 52 | 41 | 25 | 37 | 32 | 46 | 41 | - | 40 |
+| green | - | 58 | 51 | 43 | 53 | 58 | 55 | 68 | 55 | 55 |
+| red | 42 | - | 49 | 41 | 54 | 62 | 41 | 56 | 51 | 50 |
+| white3 | 49 | 51 | - | 57 | 52 | 65 | 52 | 62 | 58 | 56 |
+| black2 | 57 | 59 | 43 | - | 47 | 64 | 38 | 55 | 67 | 54 |
+| blue2 | 47 | 46 | 48 | 53 | - | 60 | 48 | 63 | 62 | 53 |
+| golgari | 42 | 38 | 35 | 36 | 40 | - | 44 | 43 | 67 | 43 |
+| orzhov | 45 | 59 | 48 | 62 | 52 | 56 | - | 54 | 53 | 54 |
+| izzet | 32 | 44 | 38 | 45 | 37 | 57 | 46 | - | 59 | 45 |
+| bant2 | 45 | 49 | 42 | 33 | 38 | 33 | 47 | 41 | - | 41 |
 
-With `white2` instead, White averages 58 in this field. Black is then the strongest deck.
+With the original Black instead, Black averages 63; with `white2`, White averages 58 (against the original Black).
 `data/pool.json` lists more cards from the maybeboards that are described and can be tried on the web page.
 
 ## How it works

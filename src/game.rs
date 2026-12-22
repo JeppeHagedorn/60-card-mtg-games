@@ -298,6 +298,7 @@ pub fn matches(f: &Filter, v: &View, me: u8, me_id: u32, tribe: u128) -> bool {
             && (!f.tribe || tribe & v.subs != 0)
             && (!f.counters || v.counters > 0)
             && (f.colors == 0 || f.colors & v.colors != 0)
+            && f.not_colors & v.colors == 0
             && (!f.colorless || v.colors == 0)
             && (f.pow.0..=f.pow.1).contains(&v.p)
             && (f.tough.0..=f.tough.1).contains(&v.t)
