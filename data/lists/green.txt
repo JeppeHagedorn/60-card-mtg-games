@@ -1,0 +1,17 @@
+3 Archweaver (RTR) 114
+2 Drove of Elves (C14) 189
+4 Elvish Mystic (M15) 173
+4 Elvish Visionary (CMR) 223
+4 Explore (JMP) 393
+24 Forest (3ED) 304
+2 Garruk's Packleader (J25) 660
+1 Ghalta, Primal Hunger (FDN) 222
+3 Giant Growth (M14) 174
+4 Kalonian Tusker (M14) 182
+3 Prey Upon (GRN) 143
+4 Wild Growth (DMR) 352
+2 Wood Elves (EXO) 130
+
+SIDEBOARD:
+1 Gigantosaurus (FDN) 718 *F*
+1 Leatherback Baloth (PLST) WWK-107

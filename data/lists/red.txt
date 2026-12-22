@@ -1,0 +1,25 @@
+3 Chandra's Spitfire (M11) 129
+4 Collateral Damage (JMP) 305
+4 Disintegrate (TSB) 58
+4 Festival Crasher (MID) 140
+3 Flame Slash (ROE) 145
+3 Goblin Arsonist (M12) 136
+1 Jeska, Warrior Adept (JUD) 93
+4 Lightning Strike (M15) 155
+21 Mountain (3ED) 301
+4 Rush of Adrenaline (J22) 592
+3 Spark Elemental (10E) 237
+2 Traitorous Blood (ISD) 166
+4 Twinferno (J25) 606
+
+SIDEBOARD:
+3 Ball Lightning (FDN) 618
+1 Bulk Up (SOA) 40
+1 Cathartic Reunion (SS3) 2
+1 Cleansing Wildfire (ZNR) 137
+1 Crash Through (M21) 140
+4 End the Festivities (VOW) 155
+1 Fling (ELD) 126
+1 Grab the Prize (DSK) 138
+1 Jiang Yanggu, Alone (FRA) 246
+4 Lightning Bolt (CLB) 187

@@ -1,0 +1,31 @@
+{
+ "name": "#2 Red: aggro/burn",
+ "tribe": "",
+ "cards": {
+  "Chandra's Spitfire": 3,
+  "Collateral Damage": 4,
+  "Disintegrate": 4,
+  "Festival Crasher": 4,
+  "Flame Slash": 3,
+  "Goblin Arsonist": 3,
+  "Jeska, Warrior Adept": 1,
+  "Lightning Strike": 4,
+  "Mountain": 21,
+  "Rush of Adrenaline": 4,
+  "Spark Elemental": 3,
+  "Traitorous Blood": 2,
+  "Twinferno": 4
+ },
+ "sideboard": {
+  "Ball Lightning": 3,
+  "Bulk Up": 1,
+  "Cathartic Reunion": 1,
+  "Cleansing Wildfire": 1,
+  "Crash Through": 1,
+  "End the Festivities": 4,
+  "Fling": 1,
+  "Grab the Prize": 1,
+  "Jiang Yanggu, Alone": 1,
+  "Lightning Bolt": 4
+ }
+}

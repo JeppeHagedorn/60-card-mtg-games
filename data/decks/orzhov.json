@@ -1,0 +1,22 @@
+{
+ "name": "#7 Orzhov: aristocrats",
+ "tribe": "",
+ "cards": {
+  "Bankrupt in Blood": 3,
+  "Cartel Aristocrat": 4,
+  "Doomed Traveler": 4,
+  "Flesh Allergy": 2,
+  "Liliana, Death's Majesty": 2,
+  "Maw of the Obzedat": 2,
+  "Midnight Haunting": 3,
+  "Nested Shambler": 3,
+  "Orzhov Basilica": 4,
+  "Pious Evangel": 3,
+  "Plains": 8,
+  "Scoured Barrens": 4,
+  "Swamp": 8,
+  "Vengeful Bloodwitch": 4,
+  "Vizkopa Guildmage": 3,
+  "Wall of Limbs": 3
+ }
+}

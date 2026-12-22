@@ -1,0 +1,1011 @@
+//! Rules tests on hand-made positions. Player 0 is active, in the first main phase, with an empty hand.
+use crate::combo::Combo;
+use crate::db::*;
+use crate::game::*;
+use std::sync::OnceLock;
+
+fn db() -> &'static Db {
+    static D: OnceLock<Db> = OnceLock::new();
+    D.get_or_init(|| Db::load(".", &["lathliss".to_string()]).unwrap())
+}
+const DECKS: [&str; 9] = ["bant", "black", "blue", "golgari", "green", "izzet", "orzhov", "red", "white"];
+fn db60() -> &'static Db {
+    static D: OnceLock<Db> = OnceLock::new();
+    D.get_or_init(|| Db::load(".", &DECKS.map(String::from)).unwrap())
+}
+fn set() -> &'static Settings {
+    static S: OnceLock<Settings> = OnceLock::new();
+    S.get_or_init(|| Settings { focus: 1.5, life_w: 4.2, max_turns: 200 })
+}
+struct T(Game);
+impl T {
+    fn new() -> T {
+        let mut g = Game::new(db(), set(), &[0, 0, 0, 0], 7);
+        g.turn = 1;
+        g.pl[0].land_drops = 1;
+        T(g)
+    }
+    /// a 60-card duel: player 0 with the first deck
+    fn duel(a: &str, b: &str) -> T {
+        let id = |n: &str| DECKS.iter().position(|d| *d == n).unwrap();
+        let mut g = Game::new(db60(), set(), &[id(a), id(b)], 7);
+        g.turn = 1;
+        g.pl[0].land_drops = 1;
+        T(g)
+    }
+    fn gy(&mut self, p: u8, name: &str) {
+        let c = self.c(name);
+        self.0.pl[p as usize].gy.push(c);
+    }
+    fn aim(&mut self, id: u32) {
+        assert!(self.0.legal(0, Action::Aim(From::Hand(0), id)), "not castable");
+        self.0.act(0, Action::Aim(From::Hand(0), id));
+    }
+    fn use_act(&mut self, id: u32, k: u8) {
+        assert!(self.0.legal(0, Action::Ability(id, k)), "not usable");
+        self.0.act(0, Action::Ability(id, k));
+    }
+    fn at(&self, id: u32) -> &Perm {
+        &self.0.bf[self.0.idx(id).unwrap()]
+    }
+    fn c(&self, n: &str) -> CardId {
+        *self.0.db.index.get(n).unwrap_or_else(|| panic!("{n}"))
+    }
+    /// n permanents, no longer summoning sick, enter triggers dropped
+    fn put(&mut self, p: u8, name: &str, n: usize) -> u32 {
+        let c = self.c(name);
+        let mut id = 0;
+        for _ in 0..n {
+            id = self.0.enter(c, p, p, 1, false, false, None);
+            self.0.drop_triggers();
+            let i = self.0.idx(id).unwrap();
+            self.0.bf[i].sick = false;
+            self.0.bf[i].tapped = false;
+        }
+        self.0.refresh();
+        id
+    }
+    fn hand(&mut self, p: u8, name: &str) {
+        let c = self.c(name);
+        self.0.pl[p as usize].hand.push(c);
+    }
+    fn cast(&mut self, x: i32) {
+        assert!(self.0.legal(0, Action::Cast(From::Hand(0), x)), "not castable");
+        self.0.act(0, Action::Cast(From::Hand(0), x));
+    }
+    fn n(&self, p: u8, name: &str) -> usize {
+        self.0.bf.iter().filter(|m| m.ctrl == p && m.card == self.c(name)).count()
+    }
+    fn pt(&self, id: u32) -> (i32, i32) {
+        let m = &self.0.bf[self.0.idx(id).unwrap()];
+        (m.p, m.t)
+    }
+    fn untapped(&self, p: u8) -> usize {
+        self.0.bf.iter().filter(|m| m.ctrl == p && !m.tapped).count()
+    }
+    fn hit(&mut self, att: &[(u32, u8)]) {
+        self.0.phase = Phase::Combat;
+        self.0.combats(Some(att.to_vec()));
+    }
+    fn life(&self, p: usize) -> i32 {
+        self.0.pl[p].life
+    }
+}
+
+#[test]
+fn lathliss_makes_a_token_for_nontoken_dragons_only() {
+    let mut t = T::new();
+    t.put(0, "Lathliss, Dragon Queen", 1);
+    t.put(0, "Mountain", 5);
+    t.hand(0, "Rapacious Dragon");
+    t.cast(0);
+    assert_eq!(t.n(0, "Dragon 5/5"), 1);
+    assert_eq!(t.n(0, "Treasure"), 2);
+}
+#[test]
+fn colourless_mana_pays_generic_only() {
+    let mut t = T::new();
+    t.put(0, "Sol Ring", 1);
+    t.put(0, "Mountain", 1);
+    t.hand(0, "Leyline Tyrant"); // 2RR
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+    t.put(0, "Mountain", 1);
+    t.cast(0);
+    assert_eq!(t.n(0, "Leyline Tyrant"), 1);
+    assert_eq!(t.untapped(0), 1);
+}
+#[test]
+fn treasure_is_used_last_and_goes_away() {
+    let mut t = T::new();
+    t.put(0, "Mountain", 1);
+    t.put(0, "Treasure", 2);
+    t.hand(0, "Dragonlord's Servant");
+    t.cast(0);
+    assert_eq!(t.n(0, "Treasure"), 1);
+}
+#[test]
+fn cost_reductions_stack_but_not_below_the_coloured_part() {
+    let mut t = T::new();
+    t.put(0, "Dragonspeaker Shaman", 1);
+    t.put(0, "Dragonlord's Servant", 1);
+    let (c, f) = (t.c("Thunderbreak Regent"), From::Hand(0));
+    assert_eq!(t.0.spell_cost(0, c, f, 0).mv(), 2);
+    assert_eq!(t.0.spell_cost(0, t.c("Anger"), f, 0).mv(), 4);
+    assert_eq!(t.0.spell_cost(1, c, f, 0).mv(), 4);
+}
+#[test]
+fn restricted_mana() {
+    let mut t = T::new();
+    t.put(0, "Haven of the Spirit Dragon", 1);
+    t.hand(0, "Lightning Bolt");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+    t.0.pl[0].hand.clear();
+    t.put(0, "Mountain", 1);
+    t.hand(0, "Shivan Devastator");
+    t.cast(1);
+    assert_eq!(t.0.bf.last().map(|m| (m.p, m.t)), Some((1, 1)));
+}
+#[test]
+fn commander_tax_and_return_to_the_command_zone() {
+    let mut t = T::new();
+    t.put(0, "Mountain", 8);
+    let a = Action::Cast(From::Cmd, 0);
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert!(!t.0.pl[0].cmd_zone);
+    t.hand(0, "Lightning Bolt");
+    let i = t.0.bf.iter().position(|m| m.card == t.c("Lathliss, Dragon Queen")).unwrap();
+    t.0.bf[i].dmg = 6;
+    t.0.settle();
+    assert!(t.0.pl[0].cmd_zone && t.0.pl[0].gy.is_empty());
+    assert_eq!(t.0.spell_cost(0, t.c("Lathliss, Dragon Queen"), From::Cmd, 0).mv(), 8);
+}
+#[test]
+fn twenty_one_commander_damage_kills() {
+    let mut t = T::new();
+    let l = t.put(0, "Lathliss, Dragon Queen", 1);
+    t.0.pl[1].cmd_dmg[0] = 15;
+    t.hit(&[(l, 1)]);
+    assert_eq!(t.life(1), 34);
+    assert!(!t.0.pl[1].alive);
+}
+#[test]
+fn anthem_and_blasphemous_act() {
+    let mut t = T::new();
+    t.put(0, "Crucible of Fire", 1);
+    let d = t.put(0, "Thunderbreak Regent", 1);
+    let o = t.put(1, "Thunderbreak Regent", 1);
+    assert_eq!((t.pt(d), t.pt(o)), ((7, 7), (4, 4)));
+    assert_eq!(t.0.spell_cost(0, t.c("Blasphemous Act"), From::Hand(0), 0).mv(), 7);
+    t.put(0, "Mountain", 7);
+    t.hand(0, "Blasphemous Act");
+    t.cast(0);
+    assert_eq!(t.n(0, "Thunderbreak Regent") + t.n(1, "Thunderbreak Regent"), 0);
+}
+#[test]
+fn magmaquake_spares_flyers() {
+    let mut t = T::new();
+    t.put(1, "Nogi, Draco-Zealot", 1);
+    t.put(1, "Leyline Tyrant", 1);
+    t.put(0, "Mountain", 6);
+    t.hand(0, "Magmaquake");
+    t.cast(4);
+    assert_eq!((t.n(1, "Nogi, Draco-Zealot"), t.n(1, "Leyline Tyrant")), (0, 1));
+}
+#[test]
+fn anger_in_the_graveyard_gives_haste_with_a_mountain() {
+    let mut t = T::new();
+    let c = t.c("Anger");
+    t.0.pl[0].gy.push(c);
+    let d = t.put(0, "Thunderbreak Regent", 1);
+    assert_eq!(t.0.bf[t.0.idx(d).unwrap()].kw & HASTE, 0);
+    t.put(0, "Mountain", 1);
+    assert_ne!(t.0.bf[t.0.idx(d).unwrap()].kw & HASTE, 0);
+}
+#[test]
+fn flying_and_double_strike() {
+    let mut t = T::new();
+    let v = t.put(0, "Terror of Mount Velus", 1);
+    t.put(1, "Nogi, Draco-Zealot", 1);
+    t.hit(&[(v, 1)]);
+    assert_eq!(t.life(1), 30);
+}
+#[test]
+fn trample_deathtouch_lifelink() {
+    let mut t = T::new();
+    let a = t.put(0, "Atsushi, the Blazing Sky", 1); // 4/4 flying, trample
+    let e = t.put(0, "Basilisk Collar", 1);
+    let i = t.0.idx(e).unwrap();
+    t.0.bf[i].attached = a;
+    t.0.refresh();
+    let b = t.put(1, "Dragon 6/6", 1);
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].attacking = Some(1);
+    t.0.combat_damage(&[(a, 1, vec![b])]);
+    assert_eq!(t.life(1), 37); // 1 deathtouch damage is lethal, 3 tramples over
+    assert_eq!(t.life(0), 44);
+    assert_eq!(t.n(1, "Dragon 6/6"), 0);
+}
+#[test]
+fn atsushi_dies() {
+    let mut t = T::new();
+    let a = t.put(0, "Atsushi, the Blazing Sky", 1);
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].dmg = 4;
+    t.0.settle();
+    assert!(t.n(0, "Treasure") == 3 || t.0.pl[0].exile.len() == 2);
+}
+#[test]
+fn scourge_of_the_throne_attacks_twice_once() {
+    let mut t = T::new();
+    let s = t.put(0, "Scourge of the Throne", 1);
+    t.hit(&[(s, 1)]);
+    // 6 (dethrone counter), then a second combat; whoever has the most life then gives a second counter
+    let dealt: i32 = (1..4).map(|p| 40 - t.life(p)).sum();
+    assert!(dealt == 12 || dealt == 13, "{dealt}");
+}
+#[test]
+fn scourge_needs_the_most_life() {
+    let mut t = T::new();
+    let s = t.put(0, "Scourge of the Throne", 1);
+    t.0.pl[1].life = 39;
+    t.hit(&[(s, 1)]);
+    assert_eq!(t.life(1), 34);
+}
+#[test]
+fn myriad_hits_everyone_and_leaves() {
+    let mut t = T::new();
+    t.put(0, "Lathliss, Dragon Queen", 1); // the copies are tokens: no Dragons from her
+    let g = t.put(0, "Goldlust Triad", 1);
+    t.hit(&[(g, 2)]);
+    assert_eq!((t.life(1), t.life(2), t.life(3)), (36, 36, 36));
+    assert_eq!((t.n(0, "Goldlust Triad"), t.n(0, "Treasure"), t.n(0, "Dragon 5/5")), (1, 3, 0));
+}
+#[test]
+fn utvara_makes_a_token_per_dragon() {
+    let mut t = T::new();
+    let u = t.put(0, "Utvara Hellkite", 1);
+    let d = t.put(0, "Leyline Tyrant", 1);
+    t.hit(&[(u, 1), (d, 1)]);
+    assert_eq!(t.n(0, "Dragon 6/6"), 2);
+    assert_eq!(t.life(1), 30);
+}
+#[test]
+fn scourge_of_valkas_counts_itself() {
+    let mut t = T::new();
+    t.put(0, "Leyline Tyrant", 1);
+    t.put(0, "Mountain", 5);
+    t.hand(0, "Scourge of Valkas");
+    t.cast(0);
+    assert_eq!((1..4).map(|p| 40 - t.life(p)).sum::<i32>(), 2);
+}
+#[test]
+fn celebration() {
+    let mut t = T::new();
+    let g = t.put(0, "Goddric, Cloaked Reveler", 1);
+    t.0.pl[0].entered = 0;
+    t.0.refresh();
+    assert_eq!(t.pt(g), (3, 3));
+    t.0.pl[0].entered = 2;
+    t.0.refresh();
+    let m = &t.0.bf[t.0.idx(g).unwrap()];
+    assert_eq!((m.p, m.kw & FLYING, m.subs & sub_bit("Dragon") != 0), (4, FLYING, true));
+}
+#[test]
+fn cursed_mirror_copies_for_a_turn() {
+    let mut t = T::new();
+    t.put(1, "Rapacious Dragon", 1);
+    t.put(0, "Mountain", 3);
+    t.hand(0, "Cursed Mirror");
+    t.cast(0);
+    assert_eq!((t.n(0, "Rapacious Dragon"), t.n(0, "Treasure")), (1, 2));
+    assert_ne!(t.0.bf.iter().find(|m| m.ctrl == 0 && m.orig.is_some()).unwrap().kw & HASTE, 0);
+    t.0.end_turn();
+    assert_eq!((t.n(0, "Rapacious Dragon"), t.n(0, "Cursed Mirror")), (0, 1));
+}
+#[test]
+fn spit_flame_comes_back() {
+    let mut t = T::new();
+    let c = t.c("Spit Flame");
+    t.0.pl[0].gy.push(c);
+    t.put(0, "Mountain", 5);
+    t.hand(0, "Thunderbreak Regent");
+    t.cast(0);
+    assert_eq!(t.0.pl[0].hand, vec![c]);
+    assert_eq!(t.untapped(0), 1); // the Regent
+}
+#[test]
+fn leyline_tyrant_keeps_red_mana() {
+    let mut t = T::new();
+    t.put(0, "Leyline Tyrant", 1);
+    t.put(0, "Mountain", 3);
+    t.0.end_turn();
+    assert_eq!(t.0.pl[0].pool[3], 3);
+    t.0.active = 0;
+    t.0.begin_turn();
+    assert_eq!(t.0.mana_available(0), 6);
+}
+#[test]
+fn mana_geyser_counts_opponents_tapped_lands() {
+    let mut t = T::new();
+    for p in 0..3 { t.put(p, "Mountain", 5); }
+    for m in &mut t.0.bf { if m.ctrl == 1 { m.tapped = true } }
+    t.hand(0, "Mana Geyser");
+    t.cast(0);
+    assert_eq!(t.0.pl[0].pool[3], 5);
+}
+#[test]
+fn thunderbreak_regent_punishes_targeting() {
+    let mut t = T::new();
+    t.put(1, "Thunderbreak Regent", 1);
+    t.put(0, "Mountain", 3);
+    t.hand(0, "Spit Flame");
+    t.cast(0);
+    assert_eq!((t.life(0), t.n(1, "Thunderbreak Regent")), (37, 0));
+}
+#[test]
+fn breaching_dragonstorm_returns() {
+    let mut t = T::new();
+    t.put(0, "Breaching Dragonstorm", 1);
+    t.put(0, "Mountain", 4);
+    t.hand(0, "Thunderbreak Regent");
+    t.cast(0);
+    assert_eq!(t.0.pl[0].hand, vec![t.c("Breaching Dragonstorm")]);
+}
+#[test]
+fn legend_rule() {
+    let mut t = T::new();
+    t.put(0, "Nogi, Draco-Zealot", 2);
+    t.0.settle();
+    assert_eq!((t.n(0, "Nogi, Draco-Zealot"), t.0.pl[0].gy.len()), (1, 1));
+}
+#[test]
+fn temple_needs_five_lands() {
+    let mut t = T::new();
+    t.put(0, "Temple of the False God", 1);
+    t.put(0, "Mountain", 3);
+    assert_eq!(t.0.mana_available(0), 3);
+    t.put(0, "Mountain", 1);
+    assert_eq!(t.0.mana_available(0), 6);
+}
+#[test]
+fn monarch_draws_and_changes_hands() {
+    let mut t = T::new();
+    t.0.monarch = Some(1);
+    let d = t.put(0, "Leyline Tyrant", 1);
+    t.hit(&[(d, 1)]);
+    assert_eq!(t.0.monarch, Some(0));
+    t.0.end_turn();
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+}
+/// No card is ever lost or duplicated, and nothing the pilot tries leaks into the real game.
+#[test]
+fn cards_are_conserved_and_games_repeat() {
+    for seed in 0..60 {
+        let play = || {
+            let mut g = Game::new(db(), set(), &[0, 0, 0, 0], seed);
+            g.mulligans();
+            let mut trail = vec![];
+            while !g.over && g.turn < 200 {
+                g.begin_turn();
+                g.finish_turn();
+                for p in 0..4u8 {
+                    let q = &g.pl[p as usize];
+                    if !q.alive { continue }
+                    let bf = g.bf.iter().filter(|m| m.owner == p && !g.def(m.orig.unwrap_or(m.card)).token && !m.myriad).count();
+                    let hid = g.bf.iter().filter(|m| m.owner == p && m.hidden.is_some()).count();
+                    let known = bf + hid + q.hand.len() + q.library.len() + q.gy.len() + q.exile.len() + q.cmd_zone as usize;
+                    trail.push((known, q.life));
+                    // cards exiled for good (unplayed impulse draws, Breaching Dragonstorm) are the only leak
+                    assert!(known <= 100, "seed {seed} turn {}: {known} cards", g.turn);
+                }
+            }
+            assert!(g.over, "seed {seed} never ends");
+            trail
+        };
+        assert_eq!(play(), play());
+    }
+}
+
+// ---- 60-card decks
+#[test]
+fn every_card_is_mapped_and_every_deck_has_sixty() {
+    assert!(db60().unmapped.is_empty(), "{:?}", db60().unmapped);
+    for d in &db60().decks { assert_eq!(d.cards.len(), 60, "{}", d.slug) }
+}
+#[test]
+fn duel_setup() {
+    let mut t = T::duel("green", "red");
+    assert_eq!((t.life(0), t.0.pl[0].cmd_zone), (20, false));
+    t.0.turn = 0;
+    t.0.begin_turn();
+    assert_eq!(t.0.pl[0].hand.len(), 0); // no draw on the play
+    t.0.end_turn();
+    t.0.begin_turn();
+    assert_eq!(t.0.pl[1].hand.len(), 1);
+}
+#[test]
+fn ghalta_costs_less_by_total_power() {
+    let mut t = T::duel("green", "red");
+    t.put(0, "Kalonian Tusker", 2);
+    t.put(1, "Festival Crasher", 1);
+    assert_eq!(t.0.spell_cost(0, t.c("Ghalta, Primal Hunger"), From::Hand(0), 0).mv(), 6);
+}
+#[test]
+fn power_and_toughness_equal_to_a_count() {
+    let mut t = T::duel("green", "white");
+    let d = t.put(0, "Drove of Elves", 1);
+    t.put(0, "Wild Growth", 1);
+    t.put(0, "Forest", 1); // colourless
+    let c = t.put(1, "Crusader of Odric", 1);
+    t.put(1, "Fencing Ace", 1);
+    assert_eq!((t.pt(d), t.pt(c)), ((2, 2), (2, 2)));
+    let mut t = T::duel("black", "white");
+    t.gy(0, "Typhoid Rats");
+    t.gy(0, "Swamp");
+    let r = t.put(0, "Revenant", 1);
+    assert_eq!(t.pt(r), (1, 1));
+}
+#[test]
+fn wild_growth_gives_mana_at_once_only_with_an_untapped_land() {
+    let mut t = T::duel("green", "red");
+    t.put(0, "Forest", 1);
+    t.hand(0, "Wild Growth");
+    t.cast(0);
+    assert_eq!(t.0.mana_available(0), 0);
+    let mut t = T::duel("green", "red");
+    t.put(0, "Forest", 2);
+    t.hand(0, "Wild Growth");
+    t.cast(0);
+    assert_eq!(t.0.mana_available(0), 2);
+}
+#[test]
+fn wood_elves_fetch_an_untapped_forest_and_explore_gives_a_land_drop() {
+    let mut t = T::duel("green", "red");
+    t.put(0, "Forest", 3);
+    t.hand(0, "Wood Elves");
+    t.cast(0);
+    assert_eq!((t.n(0, "Forest"), t.0.mana_available(0)), (4, 1));
+    t.put(0, "Forest", 1);
+    t.hand(0, "Explore");
+    t.cast(0);
+    assert_eq!(t.0.pl[0].land_drops, 2);
+}
+#[test]
+fn prey_upon_fights() {
+    let mut t = T::duel("green", "red");
+    let k = t.put(0, "Kalonian Tusker", 1);
+    t.put(1, "Festival Crasher", 1);
+    t.put(0, "Forest", 1);
+    t.hand(0, "Prey Upon");
+    t.cast(0);
+    assert_eq!((t.n(1, "Festival Crasher"), t.at(k).dmg), (0, 1));
+}
+#[test]
+fn giant_growth_saves_a_blocked_attacker_and_wears_off() {
+    let mut t = T::duel("green", "white");
+    let k = t.put(0, "Kalonian Tusker", 1);
+    let b = t.put(1, "Knight-Captain of Eos", 1);
+    let c = t.put(1, "Veteran Swordsmith", 1);
+    t.put(0, "Forest", 1);
+    t.hand(0, "Giant Growth");
+    let i = t.0.idx(k).unwrap();
+    t.0.bf[i].attacking = Some(1);
+    t.0.phase = Phase::Combat;
+    let blocks = [(k, 1, vec![b, c])];
+    t.0.combat_tricks(0, &blocks);
+    t.0.combat_damage(&blocks);
+    assert_eq!((t.pt(k), t.n(1, "Knight-Captain of Eos"), t.n(1, "Veteran Swordsmith")), ((6, 6), 0, 0));
+    t.0.end_turn();
+    assert_eq!(t.pt(k), (3, 3));
+}
+#[test]
+fn tricks_wait_for_combat() {
+    let mut t = T::duel("green", "red");
+    t.put(0, "Kalonian Tusker", 1);
+    t.put(0, "Forest", 1);
+    t.hand(0, "Giant Growth");
+    t.0.main_phase();
+    assert_eq!(t.0.pl[0].hand.len(), 1);
+}
+#[test]
+fn spitfire_counts_burn_but_not_combat_damage() {
+    let mut t = T::duel("red", "green");
+    let s = t.put(0, "Chandra's Spitfire", 1);
+    t.put(0, "Mountain", 2);
+    t.hand(0, "Lightning Strike");
+    t.cast(0);
+    assert_eq!((t.pt(s), t.life(1)), ((4, 3), 17));
+    t.hit(&[(s, 1)]);
+    assert_eq!((t.pt(s), t.life(1)), ((4, 3), 13));
+}
+#[test]
+fn spark_elemental_dies_at_the_end_step() {
+    let mut t = T::duel("red", "green");
+    t.put(0, "Spark Elemental", 1);
+    t.0.end_turn();
+    assert_eq!((t.n(0, "Spark Elemental"), t.0.pl[0].gy.len()), (0, 1));
+}
+#[test]
+fn stolen_creatures_attack_and_go_home() {
+    let mut t = T::duel("red", "green");
+    let k = t.put(1, "Kalonian Tusker", 1);
+    t.put(0, "Mountain", 3);
+    t.hand(0, "Traitorous Blood");
+    t.aim(k);
+    assert_eq!(t.n(0, "Kalonian Tusker"), 1);
+    t.hit(&[(k, 1)]);
+    assert_eq!(t.life(1), 17);
+    t.0.end_turn();
+    assert_eq!(t.n(1, "Kalonian Tusker"), 1);
+    // sacrificed while stolen, it goes to its owner's graveyard
+    let mut t = T::duel("red", "green");
+    let k = t.put(1, "Kalonian Tusker", 1);
+    t.put(0, "Mountain", 4);
+    t.hand(0, "Traitorous Blood");
+    t.aim(k);
+    t.hand(0, "Collateral Damage");
+    t.aim(k);
+    assert_eq!((t.life(1), t.0.pl[1].gy.len()), (17, 1));
+}
+#[test]
+fn twinferno_copies_a_burn_spell() {
+    let mut t = T::duel("red", "green");
+    t.put(0, "Mountain", 4);
+    t.hand(0, "Twinferno");
+    t.hand(0, "Lightning Strike");
+    let a = Action::Double(From::Hand(0), From::Hand(1));
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert_eq!((t.life(1), t.0.pl[0].gy.len(), t.0.pl[0].copies), (14, 2, 0));
+}
+#[test]
+fn auras_fall_off_and_pacifism_stops_a_creature() {
+    let mut t = T::duel("white", "green");
+    let k = t.put(1, "Kalonian Tusker", 1);
+    t.put(0, "Plains", 2);
+    t.hand(0, "Pacifism");
+    t.aim(k);
+    assert_eq!(t.at(k).kw & (CANT_ATTACK | CANT_BLOCK), CANT_ATTACK | CANT_BLOCK);
+    let i = t.0.idx(k).unwrap();
+    t.0.bf[i].dmg = 3;
+    t.0.settle();
+    assert_eq!((t.n(0, "Pacifism"), t.0.pl[0].gy.len()), (0, 1));
+    // hexproof
+    let d = t.put(1, "Drove of Elves", 1);
+    t.put(0, "Plains", 2);
+    t.hand(0, "Pacifism");
+    assert!(!t.0.legal(0, Action::Aim(From::Hand(0), d)));
+}
+#[test]
+fn other_soldiers_only() {
+    let mut t = T::duel("white", "green");
+    let a = t.put(0, "Veteran Swordsmith", 1);
+    let b = t.put(0, "Soldier 1/1", 1);
+    assert_eq!((t.pt(a), t.pt(b)), ((3, 2), (2, 1)));
+}
+#[test]
+fn fog_stops_combat_damage() {
+    let mut t = T::duel("green", "white");
+    let k = t.put(0, "Archweaver", 3);
+    t.put(1, "Knight-Captain of Eos", 1);
+    t.put(1, "Soldier 1/1", 1);
+    t.put(1, "Plains", 1);
+    t.0.pl[1].life = 5;
+    t.hit(&[(k, 1), (k - 1, 1), (k - 2, 1)]);
+    assert_eq!((t.life(1), t.n(1, "Soldier 1/1")), (5, 0));
+}
+#[test]
+fn terror_tide_counts_permanent_cards() {
+    let mut t = T::duel("black", "green");
+    for c in ["Swamp", "Typhoid Rats", "Cast Down", "Distress", "Swamp"] { t.gy(0, c) }
+    t.put(1, "Kalonian Tusker", 1);
+    let a = t.put(1, "Archweaver", 1);
+    t.put(0, "Swamp", 4);
+    t.hand(0, "Terror Tide");
+    t.cast(0);
+    assert_eq!((t.n(1, "Kalonian Tusker"), t.pt(a)), (0, (2, 2)));
+    t.0.end_turn();
+    assert_eq!(t.pt(a), (5, 5));
+}
+#[test]
+fn ever_after_returns_two_and_goes_to_the_bottom() {
+    let mut t = T::duel("black", "green");
+    for c in ["Doom Whisperer", "Typhoid Rats", "Vampire Nighthawk"] { t.gy(0, c) }
+    t.put(0, "Swamp", 6);
+    t.hand(0, "Ever After");
+    t.cast(0);
+    assert_eq!((t.n(0, "Doom Whisperer"), t.n(0, "Vampire Nighthawk"), t.0.pl[0].gy.len()), (1, 1, 1));
+    assert_eq!(t.0.pl[0].library[0], t.c("Ever After"));
+}
+#[test]
+fn skeleton_returns_tapped() {
+    let mut t = T::duel("black", "green");
+    t.gy(0, "Reassembling Skeleton");
+    t.put(0, "Swamp", 2);
+    let a = Action::GyAbility(0, 0);
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert!(t.0.bf.last().unwrap().tapped && t.0.pl[0].gy.is_empty());
+}
+#[test]
+fn assassin_kills_tapped_creatures_only() {
+    let mut t = T::duel("black", "green");
+    let r = t.put(0, "Royal Assassin", 1);
+    let k = t.put(1, "Kalonian Tusker", 1);
+    t.put(1, "Archweaver", 1);
+    let i = t.0.idx(k).unwrap();
+    t.0.bf[i].tapped = true;
+    t.use_act(r, 0);
+    assert_eq!((t.n(1, "Kalonian Tusker"), t.n(1, "Archweaver")), (0, 1));
+}
+#[test]
+fn cast_down_spares_legends() {
+    let mut t = T::duel("black", "green");
+    t.put(1, "Ghalta, Primal Hunger", 1);
+    t.put(1, "Elvish Mystic", 1);
+    t.put(0, "Swamp", 2);
+    t.hand(0, "Cast Down");
+    t.cast(0);
+    assert_eq!((t.n(1, "Ghalta, Primal Hunger"), t.n(1, "Elvish Mystic")), (1, 0));
+}
+#[test]
+fn essence_scatter_counters_a_creature() {
+    let mut t = T::duel("green", "blue");
+    t.put(1, "Island", 2);
+    t.hand(1, "Essence Scatter");
+    t.put(0, "Forest", 7);
+    t.hand(0, "Archweaver");
+    t.cast(0);
+    assert_eq!((t.n(0, "Archweaver"), t.0.pl[0].gy.len(), t.0.pl[1].gy.len()), (0, 1, 1));
+}
+#[test]
+fn syncopate_taxes_and_exiles() {
+    // three lands left over: X = 4 is needed, five Islands give it, four don't
+    for (islands, countered) in [(5, true), (4, false)] {
+        let mut t = T::duel("green", "blue");
+        t.put(1, "Island", islands);
+        t.hand(1, "Syncopate");
+        t.put(0, "Forest", 10);
+        t.hand(0, "Archweaver");
+        t.cast(0);
+        assert_eq!((t.n(0, "Archweaver") == 0, t.0.pl[0].gone.len()), (countered, countered as usize));
+    }
+}
+#[test]
+fn trial_copies_do_not_see_a_counterspell() {
+    let mut t = T::duel("green", "blue");
+    t.put(1, "Island", 2);
+    t.hand(1, "Essence Scatter");
+    t.put(0, "Forest", 7);
+    t.hand(0, "Archweaver");
+    let mut g = t.0.probe();
+    g.act(0, Action::Cast(From::Hand(0), 1));
+    assert_eq!(g.bf.iter().filter(|m| m.card == t.c("Archweaver")).count(), 1);
+}
+#[test]
+fn bear_dies_when_targeted() {
+    let mut t = T::duel("white", "blue");
+    let b = t.put(1, "Phantasmal Bear", 1);
+    t.put(0, "Plains", 2);
+    t.hand(0, "Pacifism");
+    t.aim(b);
+    assert_eq!((t.n(1, "Phantasmal Bear"), t.n(0, "Pacifism")), (0, 0));
+}
+#[test]
+fn engulf_the_shore_counts_islands() {
+    let mut t = T::duel("blue", "green");
+    t.put(0, "Island", 4);
+    t.put(1, "Kalonian Tusker", 1);
+    t.put(1, "Archweaver", 1);
+    t.hand(0, "Engulf the Shore");
+    t.cast(0);
+    assert_eq!((t.n(1, "Kalonian Tusker"), t.n(1, "Archweaver"), t.0.pl[1].hand.len()), (0, 1, 1));
+}
+#[test]
+fn treasure_cruise_delves() {
+    let mut t = T::duel("blue", "green");
+    for _ in 0..5 { t.gy(0, "Island") }
+    t.put(0, "Island", 3);
+    t.hand(0, "Treasure Cruise");
+    t.cast(0);
+    assert_eq!((t.0.pl[0].hand.len(), t.0.pl[0].gy.len(), t.0.pl[0].gone.len()), (3, 1, 5));
+}
+#[test]
+fn hedron_alignment_wins_with_a_copy_in_every_zone() {
+    let mut t = T::duel("blue", "green");
+    t.put(0, "Hedron Alignment", 1);
+    t.put(0, "Island", 4);
+    for c in ["Hedron Alignment", "Hedron Alignment", "Syncopate"] { t.hand(0, c) }
+    // countering a copy with X = 0 exiles it
+    let a = Action::SelfCounter(0, 2);
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert_eq!(t.0.zones(0, t.c("Hedron Alignment")), 3);
+    t.0.begin_turn();
+    assert!(!t.0.over);
+    t.gy(0, "Hedron Alignment");
+    t.0.begin_turn();
+    assert!(t.0.over && t.0.pl[0].alive && !t.0.pl[1].alive);
+}
+#[test]
+fn planeswalkers() {
+    let mut t = T::duel("green", "blue");
+    let j = t.put(1, "Jace, Unraveler of Secrets", 1);
+    let k = t.put(0, "Kalonian Tusker", 1);
+    assert_eq!(t.at(j).charge, 5);
+    t.0.phase = Phase::Combat;
+    t.0.combats(Some(vec![(k, 1 + PW)]));
+    assert_eq!((t.at(j).charge, t.life(1)), (2, 20));
+    let mut t = T::duel("blue", "green");
+    let j = t.put(0, "Jace, Unraveler of Secrets", 1);
+    t.use_act(j, 0);
+    assert_eq!((t.at(j).charge, t.0.pl[0].hand.len()), (6, 1));
+    assert!(!t.0.legal(0, Action::Ability(j, 1))); // once per turn
+    t.put(0, "Jace, Unraveler of Secrets", 1);
+    t.0.settle();
+    assert_eq!(t.n(0, "Jace, Unraveler of Secrets"), 1); // legend rule
+}
+#[test]
+fn infect_and_counters() {
+    let mut t = T::duel("golgari", "green");
+    t.put(0, "Hapatra, Vizier of Poisons", 1);
+    let i = t.put(0, "Flesh-Eater Imp", 1);
+    t.hit(&[(i, 1)]);
+    assert_eq!((t.life(1), t.0.pl[1].poison), (20, 2));
+    // damage to a creature: -1/-1 counters, which Hapatra sees
+    let k = t.put(1, "Archweaver", 1);
+    let n = t.0.idx(i).unwrap();
+    t.0.bf[n].attacking = Some(1);
+    t.0.combat_damage(&[(i, 1, vec![k])]);
+    assert_eq!((t.pt(k), t.n(0, "Snake 1/1")), ((3, 3), 1));
+    t.0.pl[1].poison = 10;
+    t.0.settle();
+    assert!(t.0.over);
+}
+#[test]
+fn channeler_initiate_turns_counters_into_mana() {
+    let mut t = T::duel("golgari", "green");
+    t.put(0, "Forest", 2);
+    t.hand(0, "Channeler Initiate");
+    t.cast(0);
+    let i = t.0.bf.len() - 1;
+    assert_eq!((t.0.bf[i].p, t.0.bf[i].t), (0, 1));
+    t.0.bf[i].sick = false;
+    t.hand(0, "Vector Asp");
+    t.cast(0);
+    assert_eq!((t.0.bf[i].p, t.0.bf[i].t, t.0.mana_available(0)), (1, 2, 0));
+}
+#[test]
+fn regeneration_and_putrefy() {
+    let mut t = T::duel("golgari", "golgari");
+    let l = t.put(0, "Lotleth Troll", 1);
+    t.put(0, "Swamp", 1);
+    t.use_act(l, 1);
+    let i = t.0.idx(l).unwrap();
+    t.0.bf[i].dmg = 5;
+    t.0.settle();
+    assert!(t.at(l).tapped && t.at(l).dmg == 0);
+    let l = t.put(1, "Lotleth Troll", 1);
+    let i = t.0.idx(l).unwrap();
+    t.0.bf[i].shield = 1;
+    t.put(0, "Swamp", 2);
+    t.put(0, "Forest", 1);
+    t.hand(0, "Putrefy");
+    t.cast(0);
+    assert_eq!(t.n(1, "Lotleth Troll"), 0);
+}
+#[test]
+fn scope_and_wilds_put_lands_onto_the_battlefield() {
+    let mut t = T::duel("golgari", "green");
+    let w = t.put(0, "Evolving Wilds", 1);
+    t.put(0, "Forest", 1);
+    t.use_act(w, 0);
+    assert_eq!((t.n(0, "Swamp"), t.n(0, "Evolving Wilds")), (1, 0)); // the colour that is missing
+    let a = t.put(0, "Vector Asp", 1);
+    let s = t.put(0, "Explorer's Scope", 1);
+    let i = t.0.idx(s).unwrap();
+    t.0.bf[i].attached = a;
+    let f = t.c("Forest");
+    t.0.pl[0].library.push(f);
+    t.hit(&[(a, 1)]);
+    assert_eq!(t.n(0, "Forest"), 2);
+}
+#[test]
+fn artists_drain_for_each_death() {
+    let mut t = T::duel("orzhov", "green");
+    t.put(0, "Vengeful Bloodwitch", 2);
+    for m in &mut t.0.bf { m.dmg = 1 }
+    t.0.settle();
+    // both see both deaths
+    assert_eq!((t.life(0), t.life(1)), (24, 16));
+}
+#[test]
+fn guildmage_doubles_the_drain_and_the_wall_grows() {
+    let mut t = T::duel("orzhov", "green");
+    let g = t.put(0, "Vizkopa Guildmage", 1);
+    let w = t.put(0, "Wall of Limbs", 1);
+    t.put(0, "Swamp", 2);
+    t.put(0, "Plains", 1);
+    t.use_act(g, 1);
+    t.0.gain(0, 3);
+    t.0.settle();
+    assert_eq!((t.life(0), t.life(1), t.pt(w)), (23, 17, (1, 4)));
+}
+#[test]
+fn evangel_transforms_and_dies_as_itself() {
+    let mut t = T::duel("orzhov", "green");
+    let e = t.put(0, "Pious Evangel", 1);
+    t.put(0, "Plains", 3);
+    t.use_act(e, 0);
+    assert_eq!((t.n(0, "Wayward Disciple"), t.pt(e), t.n(0, "Plains")), (1, (2, 4), 2));
+    let i = t.0.idx(e).unwrap();
+    t.0.bf[i].dmg = 4;
+    t.0.settle();
+    assert_eq!((t.life(1), *t.0.pl[0].gy.last().unwrap()), (19, t.c("Pious Evangel")));
+}
+#[test]
+fn bounce_lands_give_one_of_each_colour() {
+    let mut t = T::duel("orzhov", "green");
+    t.put(0, "Swamp", 1);
+    t.hand(0, "Orzhov Basilica");
+    t.0.act(0, Action::Land(From::Hand(0)));
+    assert_eq!((t.n(0, "Swamp"), t.0.pl[0].hand.len()), (0, 1));
+    t.0.bf[0].tapped = false;
+    t.0.pl[0].hand.clear();
+    t.hand(0, "Cartel Aristocrat"); // WB
+    t.cast(0);
+    assert_eq!(t.n(0, "Cartel Aristocrat"), 1);
+}
+#[test]
+fn bounce_lands_wait_for_the_mana_and_do_not_replace_each_other() {
+    let mut t = T::duel("orzhov", "green");
+    t.put(0, "Swamp", 1);
+    t.put(0, "Plains", 1);
+    t.hand(0, "Orzhov Basilica");
+    t.hand(0, "Cartel Aristocrat");
+    t.0.main_phase();
+    assert_eq!((t.n(0, "Cartel Aristocrat"), t.n(0, "Orzhov Basilica"), t.0.pl[0].hand.len()), (1, 1, 1));
+    let mut t = T::duel("orzhov", "green");
+    t.put(0, "Orzhov Basilica", 1);
+    t.hand(0, "Orzhov Basilica");
+    t.hand(0, "Plains");
+    t.0.main_phase();
+    assert_eq!((t.n(0, "Orzhov Basilica"), t.n(0, "Plains")), (1, 1));
+}
+#[test]
+fn ascension_copies_spells_and_flashback_exiles() {
+    let mut t = T::duel("izzet", "green");
+    let a = t.put(0, "Pyromancer Ascension", 1);
+    let i = t.0.idx(a).unwrap();
+    t.0.bf[i].charge = 2;
+    t.put(0, "Island", 1);
+    t.hand(0, "Consider");
+    t.cast(0);
+    assert_eq!(t.0.pl[0].hand.len(), 2);
+    t.gy(0, "Glacial Dragonhunt");
+    t.put(0, "Haughty Djinn", 1); // {1} less, and 1 power to tap for harmonize ({4}{U}{R})
+    let k = t.0.pl[0].gy.iter().position(|&c| c == t.c("Glacial Dragonhunt")).unwrap();
+    let p = t.pt(t.0.bf.last().unwrap().id).0;
+    assert_eq!(t.0.spell_cost(0, t.c("Glacial Dragonhunt"), From::Gy(k), 0).mv(), 5 - p);
+    t.put(0, "Mountain", 3);
+    t.put(0, "Island", 2);
+    t.0.act(0, Action::Cast(From::Gy(k), 1));
+    assert!(t.0.pl[0].gone.contains(&t.c("Glacial Dragonhunt")));
+}
+#[test]
+fn copy_loop_needs_its_pieces() {
+    let setup = |ral: bool, cards: &[&str], lands: usize| {
+        let mut t = T::duel("izzet", "blue");
+        if ral { t.put(0, "Ral, Storm Conduit", 1); }
+        t.put(0, "Mountain", lands);
+        t.put(0, "Island", 1);
+        for c in cards { t.hand(0, c) }
+        t
+    };
+    let ready = |t: &T| t.0.legal(0, Action::Combo(Combo::CopyLoop));
+    let two = ["Galvanic Iteration", "Increasing Vengeance"];
+    assert!(ready(&setup(true, &two, 3))); // Ral's -2, UR + RR
+    assert!(!ready(&setup(true, &two, 2)));
+    assert!(!ready(&setup(false, &two, 3)));
+    assert!(!ready(&setup(true, &["Increasing Vengeance"], 5)));
+    let mut t = setup(true, &two, 3);
+    t.0.act(0, Action::Combo(Combo::CopyLoop));
+    assert!(t.0.over && t.0.pl[0].alive);
+    // a counterspell stops it
+    let mut t = setup(true, &two, 3);
+    t.put(1, "Island", 3);
+    t.hand(1, "Dissipate");
+    t.0.act(0, Action::Combo(Combo::CopyLoop));
+    assert!(!t.0.over && t.0.pl[0].hand.is_empty());
+}
+#[test]
+fn axebane_guardian_counts_defenders() {
+    let mut t = T::duel("bant", "red");
+    t.put(0, "Axebane Guardian", 1);
+    t.put(0, "Doorkeeper", 2);
+    assert_eq!(t.0.mana_available(0), 3);
+    t.hand(0, "Wall of Resurgence"); // {2}{W}
+    t.cast(0);
+    assert_eq!(t.n(0, "Wall of Resurgence"), 1);
+}
+#[test]
+fn freed_from_the_real_loops() {
+    let freed = |t: &mut T, on: u32| {
+        let f = t.put(0, "Freed from the Real", 1);
+        let i = t.0.idx(f).unwrap();
+        t.0.bf[i].attached = on;
+        t.0.refresh();
+    };
+    let inf = Action::Combo(Combo::InfiniteMana);
+    let mut t = T::duel("bant", "red");
+    let a = t.put(0, "Axebane Guardian", 1);
+    freed(&mut t, a);
+    assert!(!t.0.legal(0, inf)); // one defender: one mana, no profit
+    let d = t.put(0, "Doorkeeper", 1);
+    assert!(t.0.legal(0, inf));
+    freed(&mut t, d);
+    assert!(!t.0.legal(0, Action::Combo(Combo::MillOut)));
+    t.0.act(0, inf);
+    t.0.act(0, Action::Combo(Combo::MillOut));
+    assert!(t.0.pl[1].library.is_empty() && !t.0.over);
+    t.0.end_turn();
+    t.0.begin_turn();
+    assert!(t.0.over && t.0.pl[0].alive);
+    // a bounce land: only its other colour is unbounded
+    let mut t = T::duel("bant", "red");
+    let c = t.put(0, "Azorius Chancery", 1);
+    freed(&mut t, c);
+    assert!(t.0.legal(0, inf));
+    t.0.act(0, inf);
+    assert!(t.0.pl[0].pool[0] > 1000 && t.0.pl[0].pool[1] == 0);
+}
+#[test]
+fn awakened_lands_are_creatures_with_haste() {
+    let mut t = T::duel("bant", "red");
+    t.put(0, "Plains", 3);
+    t.hand(0, "Wall of Resurgence");
+    t.cast(0);
+    let m = t.0.bf.iter().find(|m| m.awake).expect("no land awakened");
+    assert_eq!((m.p, m.t, m.kw & HASTE), (3, 3, HASTE));
+}
+#[test]
+fn assault_formation() {
+    let mut t = T::duel("bant", "red");
+    let d = t.put(0, "Doorkeeper", 1);
+    let f = t.put(0, "Assault Formation", 1);
+    t.put(0, "Forest", 1);
+    assert!(!t.0.can_attack(t.at(d)));
+    t.use_act(f, 0);
+    assert!(t.0.can_attack(t.at(d)));
+    t.hit(&[(d, 1)]);
+    assert_eq!(t.life(1), 16);
+}
+/// Nothing is lost or duplicated in the 60-card games either, and they repeat.
+#[test]
+fn sixty_cards_stay_sixty() {
+    for a in 0..9 {
+        for b in 0..9 {
+            for seed in 0..4 {
+                let play = || {
+                    let mut g = Game::new(db60(), set(), &[a, b], seed);
+                    g.mulligans();
+                    while !g.over && g.turn < 200 {
+                        g.begin_turn();
+                        g.finish_turn();
+                        for p in 0..2u8 {
+                            let q = &g.pl[p as usize];
+                            if g.over { continue }
+                            let bf = g.bf.iter().filter(|m| m.owner == p && !g.def(m.front.unwrap_or(m.card)).token).count();
+                            let n = bf + q.hand.len() + q.library.len() + q.gy.len() + q.gone.len();
+                            assert_eq!(n, 60, "{} - {}, seed {seed}, turn {}", DECKS[a], DECKS[b], g.turn);
+                        }
+                    }
+                    assert!(g.over);
+                    (g.turn, g.pl[0].life, g.pl[1].life)
+                };
+                assert_eq!(play(), play());
+            }
+        }
+    }
+}
