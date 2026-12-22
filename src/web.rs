@@ -12,6 +12,7 @@ use std::sync::{Mutex, OnceLock};
 
 const ORACLE: &str = include_str!("../data/oracle.json");
 const CARDS: &str = include_str!("../data/cards.json");
+const MULLIGANS: &str = include_str!("../data/mulligans.json");
 macro_rules! decks { ($($s:literal),*) => { [$(($s, include_str!(concat!("../data/decks/", $s, ".json")))),*] } }
 pub const DECKS: [(&str, &str); 9] = decks!["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant"];
 
@@ -60,7 +61,8 @@ fn load(q: &Value) -> Result<(&'static Db, [usize; 2]), String> {
     let key = format!("{}|{}", files[0].1, files[1].1);
     let mut cache = CACHE.get_or_init(Default::default).lock().map_err(|e| e.to_string())?;
     if let Some(db) = cache.get(&key) { return Ok((*db, [0, 1])) }
-    let db = Db::parse(ORACLE, CARDS, &files)?;
+    let mut db = Db::parse(ORACLE, CARDS, &files)?;
+    db.set_keep(MULLIGANS)?;
     if !db.unmapped.is_empty() { return Err(format!("cards without rules: {}", db.unmapped.join(", "))) }
     let db: &'static Db = Box::leak(Box::new(db));
     cache.insert(key, db);

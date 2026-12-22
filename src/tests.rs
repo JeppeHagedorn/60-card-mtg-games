@@ -1031,3 +1031,29 @@ fn the_web_interface_plays_the_same_games() {
     assert_eq!(won, r["wins"][0].as_u64().unwrap());
     assert!(ask(r#"{"cmd": "run", "decks": [{"cards": {"Forest": 3}}, "red"]}"#)["error"].is_string());
 }
+
+/// Opening hands are judged by lands and castable cheap spells, not by lands alone, and each deck by its own table.
+#[test]
+fn mulligans() {
+    let t = T::duel("black", "white");
+    let hand = |v: &[(&str, usize)]| v.iter().flat_map(|&(n, k)| vec![t.c(n); k]).collect::<Vec<_>>();
+    let keeps = |v: &[(&str, usize)], down: usize| t.0.keeps(0, &hand(v), down);
+    assert!(!keeps(&[("Swamp", 5), ("Ever After", 1)], 1), "five lands and a six-mana spell");
+    assert!(!keeps(&[("Swamp", 6), ("Sign in Blood", 1)], 0));
+    assert!(!keeps(&[("Swamp", 7)], 0));
+    assert!(keeps(&[("Swamp", 3), ("Sign in Blood", 4)], 0));
+    assert!(!t.0.keeps(1, &hand(&[("Swamp", 1), ("Sign in Blood", 6)]), 0), "one land in a deck without mana creatures");
+    // spells the lands can't cast don't count
+    assert_eq!(t.0.hand_shape(&hand(&[("Plains", 3), ("Sign in Blood", 2)])), (3, 0));
+    assert_eq!(t.0.hand_shape(&hand(&[("Swamp", 3), ("Sign in Blood", 2)])), (3, 2));
+    // all nine decks have a table, and a pod deck falls back to the rule of thumb
+    assert!(db60().decks.iter().all(|d| d.keep.is_some()) && db().decks[0].keep.is_none());
+    for down in 0..=3 {
+        let mut t = T::duel("black", "white");
+        t.0.mulligan(0, Some(down));
+        let q = &t.0.pl[0];
+        assert_eq!((q.hand.len(), q.library.len()), (7 - down, 53 + down));
+        // surplus lands go to the bottom first
+        assert!(t.0.hand_shape(&q.hand).0 <= 3 || q.library[..down].iter().all(|&c| t.0.def(c).types & LAND != 0));
+    }
+}

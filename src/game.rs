@@ -136,6 +136,8 @@ pub struct Player {
     pub greedy: bool,
     /// values every card in hand alike (for comparison)
     pub flat: bool,
+    /// Keeps any hand with two to five lands (the old rule, to compare with).
+    pub land_count: bool,
 }
 
 #[derive(Clone)]
@@ -315,7 +317,7 @@ impl Game {
                 deck: d as u8, alive: true, life: if dk.commander.is_some() { 40 } else { 20 }, hand: vec![], library, gy: vec![], gone: vec![], poison: 0, known: 0, spells: 0, copies: 0, infinite: false, drain: 0, emblem: false, tdmg: false,
                 lw: if dk.commander.is_some() { 3.0 } else { set.life_w }, exile: vec![], pool: [0; 6],
                 land_drops: 0, cmd_zone: dk.commander.is_some(), tax: 0, cmd_dmg: [0; 4], dmg_turn: 0, entered: 0,
-                gy_cards: dk.cards.iter().any(|&c| db.cards[c as usize].gy), out_turn: 0, greedy: false, flat: false,
+                gy_cards: dk.cards.iter().any(|&c| db.cards[c as usize].gy), out_turn: 0, greedy: false, flat: false, land_count: false,
             }
         }).collect();
         Game {

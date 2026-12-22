@@ -2,6 +2,7 @@
 //!   duelsim matrix DECK,DECK,... [-n GAMES per pair]    every deck against every other, one on one
 //!   duelsim run DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F] [--greedy SEATS]
 //!   duelsim watch DECK,DECK [--seed S] [...]     one game, play by play
+//!   duelsim hands DECK,DECK,... [-n GAMES per deck]      measures which opening hands to keep: data/mulligans.json
 //!   duelsim cards DECK[,DECK...]                          mapping report
 use duelsim::{db::*, game::*, pilot::Mc};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -28,6 +29,7 @@ fn real_main() -> Result<(), String> {
     let db: &'static Db = Box::leak(Box::new(Db::load(&root, &slugs)?));
     if cmd == "cards" { return report(db) }
     if !db.unmapped.is_empty() { return Err(format!("cards without a mapping:\n  {}", db.unmapped.join("\n  "))) }
+    if cmd == "hands" { return hands(db, &root, &slugs, num("-n", "150000")? as u64) }
     if cmd == "matrix" { return matrix(db, &slugs, &names, num("-n", "1000")? as u64, num("--seed", "1")? as u64, num("--mc", "0")? as u32, num("--life", "4.2")? as f32) }
     if !(2..=4).contains(&names.len()) { return Err("2 to 4 decks".into()) }
     let decks: Vec<usize> = names.iter().map(|n| slugs.iter().position(|s| s == n).unwrap()).collect();
@@ -39,7 +41,7 @@ fn real_main() -> Result<(), String> {
     };
     // --life-a: another weight of life for the first deck, to compare pilots
     let life_a = num("--life-a", "0")? as f32;
-    let (seats, greedy, flat) = (mask("--mc")?, mask("--greedy")?, mask("--flat")?);
+    let (seats, greedy, flat, land_count) = (mask("--mc")?, mask("--greedy")?, mask("--flat")?, mask("--land-count")?);
     let mc = (seats != 0).then_some(Mc { seats, rollouts: num("--rollouts", "48")? as u32, top: 4, rounds: num("--rounds", "2")? as u32 });
     let seed = num("--seed", "1")? as u64;
     // seats[k]: which entry of the list sits k-th; everyone gets every seat equally often
@@ -50,7 +52,7 @@ fn real_main() -> Result<(), String> {
         let mut g = Game::new(db, set, &order, seed);
         if log { g.log = Some(vec![]) }
         g.mc = mc.map(|m| Mc { seats: (0..n).fold(0, |a, s| a | ((m.seats >> rot[s] & 1) << s)), ..m });
-        for s in 0..n { g.pl[s].greedy = greedy >> rot[s] & 1 == 1; g.pl[s].flat = flat >> rot[s] & 1 == 1; if life_a > 0.0 && rot[s] == 0 { g.pl[s].lw = life_a } }
+        for s in 0..n { g.pl[s].greedy = greedy >> rot[s] & 1 == 1; g.pl[s].flat = flat >> rot[s] & 1 == 1; g.pl[s].land_count = land_count >> rot[s] & 1 == 1; if life_a > 0.0 && rot[s] == 0 { g.pl[s].lw = life_a } }
         g.mulligans();
         g.play();
         (g, rot)
@@ -182,4 +184,82 @@ fn matrix(db: &'static Db, slugs: &[String], names: &[String], n: u64, seed: u64
     println!("on the play wins {:.1}% | median last round {} | ended by combo, poison or a card {:.1}% | unfinished {}", 100.0 * res.iter().filter(|r| r.3).count() as f64 / m,
              t[t.len() / 2], 100.0 * res.iter().filter(|r| r.4).count() as f64 / m, res.iter().filter(|r| r.2 == 0.5).count());
     Ok(())
+}
+
+/// What an opening hand is worth. Every kind of hand (lands, castable cheap spells) is dealt equally often, the rare ones
+/// too, and played against the other decks. Its win rate is compared with that of one more mulligan: the average over the
+/// hands that brings, each kept or sent back, whichever is better. Four cards are always kept.
+fn hands(db: &'static Db, root: &str, slugs: &[String], n: u64) -> Result<(), String> {
+    const DEALS: usize = 40000;
+    let set: &'static Settings = Box::leak(Box::new(Settings::default()));
+    let k = slugs.len() as u64;
+    if k < 2 { return Err("hands: 2 decks or more".into()) }
+    let threads = std::thread::available_parallelism().map_or(4, |x| x.get()) as u64;
+    let mut keep: Vec<Keep> = vec![];
+    for d in 0..k {
+        // how often each kind of hand turns up; those under 1 in 1000 are left out and never kept
+        let mut g = Game::new(db, set, &[d as usize, d as usize], 1);
+        let mut kinds: Vec<(usize, usize, usize, f64)> = vec![]; // cards put down, lands, early, share
+        for down in 0..4 {
+            let mut c = [[0u32; 6]; 8];
+            for _ in 0..DEALS {
+                let (hand, bottom, lib) = g.deal(0, down);
+                let (l, e) = g.hand_shape(&hand);
+                c[l][e.min(5)] += 1;
+                g.pl[0].library = lib;
+                g.pl[0].library.extend(bottom);
+                g.pl[0].library.extend(hand);
+            }
+            for l in 0..8 { for e in 0..6 { if c[l][e] as usize * 1000 >= DEALS { kinds.push((down, l, e, c[l][e] as f64 / DEALS as f64)) } } }
+        }
+        let next = AtomicU64::new(0);
+        let won: Vec<[[f64; 2]; 2]> = std::thread::scope(|s| {
+            let hs: Vec<_> = (0..threads).map(|_| s.spawn(|| {
+                let mut out = vec![[[0.0; 2]; 2]; kinds.len()]; // [seat][games, won]
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    if i >= n { return out }
+                    let (o, me, kind) = ((d + 1 + i % (k - 1)) % k, i / (k - 1) % 2, (i / (2 * k - 2)) as usize % kinds.len());
+                    let mut g = Game::new(db, set, &if me == 0 { [d as usize, o as usize] } else { [o as usize, d as usize] }, i + 1);
+                    g.deal_shape(me as u8, kinds[kind].0, (kinds[kind].1, kinds[kind].2));
+                    g.mulligan(1 - me as u8, None);
+                    g.play();
+                    let c = &mut out[kind][me as usize];
+                    c[0] += 1.0;
+                    if g.over && g.pl[me as usize].alive { c[1] += 1.0 }
+                }
+            })).collect();
+            hs.into_iter().map(|h| h.join().unwrap()).reduce(|mut a, b| {
+                for (x, y) in a.iter_mut().zip(&b) { for s in 0..2 { for z in 0..2 { x[s][z] += y[s][z] } } }
+                a
+            }).unwrap()
+        });
+        let mut t: Keep = [[[[-99.0; 6]; 8]; 3]; 2];
+        for s in 0..2 {
+            let mut value = 0.0;
+            for down in (0..4).rev() {
+                let (mut sum, mut share) = (0.0, 0.0);
+                for (&(m, l, e, p), w) in kinds.iter().zip(&won) {
+                    if m != down { continue }
+                    let rate = w[s][1] / w[s][0].max(1.0);
+                    if m < 3 { t[s][m][l][e] = ((rate - value) * 1000.0).round() as f32 / 10.0 }
+                    sum += p * rate.max(value);
+                    share += p;
+                }
+                value = sum / share;
+            }
+            eprintln!("{:<9} {} {:.1}, {:.0} games per kind of hand", slugs[d as usize], ["on the play", "on the draw"][s], 100.0 * value, n as f64 / 2.0 / kinds.len() as f64);
+        }
+        keep.push(t);
+    }
+    let path = format!("{root}/data/mulligans.json");
+    let mut file: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or("{}".into())).map_err(|e| e.to_string())?;
+    for (d, t) in keep.iter().enumerate() {
+        let mut cards = std::collections::BTreeMap::<&str, usize>::new();
+        for &c in &db.decks[d].cards { *cards.entry(&db.cards[c as usize].name).or_default() += 1 }
+        let t: Vec<Vec<Vec<Vec<f64>>>> = t.iter().map(|a| a.iter().map(|b| b.iter().map(|c| c.iter().map(|x| (*x as f64 * 10.0).round() / 10.0).collect()).collect()).collect()).collect();
+        file.insert(slugs[d].clone(), serde_json::json!({ "cards": cards, "keep": t }));
+    }
+    let text: Vec<String> = file.iter().map(|(s, v)| format!("{}: {v}", serde_json::json!(s))).collect();
+    std::fs::write(&path, format!("{{\n{}\n}}\n", text.join(",\n"))).map_err(|e| e.to_string())
 }

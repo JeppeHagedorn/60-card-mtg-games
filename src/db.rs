@@ -709,7 +709,12 @@ pub struct Deck {
     pub wish: Option<CardId>,
     /// it has a card that untaps a mana source for a loop (Freed from the Real)
     pub loops: bool,
+    /// When to keep an opening hand (data/mulligans.json); None: a rule of thumb.
+    pub keep: Option<Keep>,
 }
+/// What keeping a hand is worth against a mulligan, in points of win rate:
+/// [on the play 0, on the draw 1][cards put on the bottom][lands][castable spells of three mana or less].
+pub type Keep = [[[[f32; 6]; 8]; 3]; 2];
 pub struct Db {
     pub cards: Vec<Card>,
     pub index: HashMap<String, CardId>,
@@ -736,7 +741,22 @@ impl Db {
         let read = |p: String| std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"));
         let mut files = vec![];
         for s in slugs { files.push((s.clone(), read(format!("{root}/data/decks/{s}.json"))?)) }
-        Db::parse(&read(format!("{root}/data/oracle.json"))?, &read(format!("{root}/data/cards.json"))?, &files)
+        let mut db = Db::parse(&read(format!("{root}/data/oracle.json"))?, &read(format!("{root}/data/cards.json"))?, &files)?;
+        db.set_keep(&read(format!("{root}/data/mulligans.json"))?)?;
+        Ok(db)
+    }
+    /// Gives each deck its own mulligan table, or that of the deck it shares at least half its cards with.
+    pub fn set_keep(&mut self, text: &str) -> Result<(), String> {
+        #[derive(serde::Deserialize)]
+        struct Entry { cards: HashMap<String, usize>, keep: Keep }
+        let tables: std::collections::BTreeMap<String, Entry> = serde_json::from_str(text).map_err(|e| format!("mulligans.json: {e}"))?;
+        for d in &mut self.decks {
+            let mut have: HashMap<&str, usize> = HashMap::new();
+            for &c in &d.cards { *have.entry(self.cards[c as usize].name.as_str()).or_default() += 1 }
+            let shared = |e: &Entry| e.cards.iter().map(|(n, &k)| k.min(have.get(n.as_str()).copied().unwrap_or(0))).sum::<usize>();
+            d.keep = tables.values().map(|e| (shared(e), e)).filter(|x| x.0 * 2 >= d.cards.len()).max_by_key(|x| x.0).map(|x| x.1.keep);
+        }
+        Ok(())
     }
     /// From the contents of the data files; `decks`: name and JSON of each deck.
     pub fn parse(oracle: &str, map: &str, decks: &[(String, String)]) -> Result<Db, String> {
@@ -805,7 +825,7 @@ impl Db {
                 None => cards.iter().fold(0, |a, &c: &CardId| a | db.cards[c as usize].colors),
             };
             let wish = cards.iter().copied().find(|&c: &CardId| db.cards[c as usize].r.all_zones);
-            db.decks.push(Deck { slug, commander, colors, loops: cards.iter().any(|&c| db.cards[c as usize].r.untaps.is_some()), cards, wish, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { keep: None, slug, commander, colors, loops: cards.iter().any(|&c| db.cards[c as usize].r.untaps.is_some()), cards, wish, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         Ok(db)
     }

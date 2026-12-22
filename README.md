@@ -24,6 +24,7 @@ target/release/duelsim matrix green,red,white,black,blue -n 4000   # every deck 
 target/release/duelsim matrix green,red -n 100 --mc 16             # both sides play with Monte Carlo (slow)
 target/release/duelsim run izzet,bant -n 4000                      # one matchup, more detail
 target/release/duelsim watch blue,white --seed 5                   # one game, play by play
+target/release/duelsim hands green,red,white,black,blue,golgari,orzhov,izzet,bant   # which opening hands to keep (6 min)
 target/release/duelsim cards bant                                  # what is exact and what is approximated
 cargo test --release
 ```
@@ -41,15 +42,15 @@ Win % of the row deck, default pilot, 4,000 games per pair (±1.5 points):
 
 | | green | red | white | black | blue | golgari | orzhov | izzet | bant | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 57 | 29 | 28 | 61 | 53 | 50 | 66 | 64 | 51 |
-| red | 43 | - | 32 | 35 | 56 | 56 | 39 | 51 | 54 | 46 |
-| white | 71 | 68 | - | 60 | 79 | 78 | 64 | 75 | 81 | 72 |
-| black | 72 | 65 | 40 | - | 65 | 65 | 57 | 59 | 81 | 63 |
-| blue | 39 | 44 | 21 | 36 | - | 53 | 41 | 58 | 63 | 44 |
-| golgari | 47 | 44 | 22 | 35 | 47 | - | 45 | 47 | 75 | 45 |
-| orzhov | 50 | 62 | 36 | 43 | 59 | 55 | - | 55 | 64 | 53 |
-| izzet | 34 | 49 | 25 | 41 | 43 | 53 | 45 | - | 65 | 44 |
-| bant | 36 | 46 | 19 | 19 | 37 | 25 | 36 | 35 | - | 32 |
+| green | - | 57 | 33 | 32 | 62 | 57 | 55 | 64 | 62 | 53 |
+| red | 43 | - | 36 | 39 | 58 | 62 | 42 | 53 | 56 | 48 |
+| white | 67 | 64 | - | 60 | 77 | 79 | 65 | 75 | 77 | 71 |
+| black | 68 | 61 | 40 | - | 64 | 67 | 57 | 56 | 79 | 62 |
+| blue | 38 | 42 | 23 | 36 | - | 55 | 41 | 55 | 62 | 44 |
+| golgari | 43 | 38 | 21 | 33 | 45 | - | 42 | 43 | 72 | 42 |
+| orzhov | 45 | 58 | 35 | 43 | 59 | 58 | - | 54 | 62 | 52 |
+| izzet | 36 | 47 | 25 | 44 | 45 | 57 | 46 | - | 64 | 46 |
+| bant | 38 | 44 | 23 | 21 | 38 | 28 | 38 | 36 | - | 33 |
 
 This measures how well each deck does with a simple pilot, not how strong it is in good hands.
 
@@ -71,6 +72,12 @@ Monte Carlo beats the default pilot in mirrors (150 games, ±8): green 62%, whit
 With it Golgari and Izzet gain about 12 points and White and Black lose 6-8, but White stays first and Bant last.
 
 ## How it works
+- Mulligans (London): each deck has a table of what keeping a hand is worth against another mulligan, by cards in hand, lands,
+  castable spells of three mana or less, and who starts. `duelsim hands` measures it: every kind of hand is dealt about equally
+  often and played out, and the value of a mulligan is worked back from four cards, which are always kept (the idea is
+  from Gex-solver). A hand with one land or with five or more must be clearly better, by 2 points. Against keeping any hand with
+  two to five lands this wins 53.4% of mirrors for Green and 52.7% for Red, and makes no measurable difference for the others
+  (16,000 games each, ±0.8). An edited deck uses the table of the deck it shares most cards with.
 - `data/oracle.json`: card facts. `data/cards.json`: what each card does, as data; `note` says where that differs from the
   real card. Keywords and basic lands are read from the oracle text.
 - `src/db.rs` parses both (an unknown word is an error; its enums are the vocabulary), `src/game.rs` has the rules,

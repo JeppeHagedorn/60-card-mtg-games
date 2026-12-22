@@ -914,29 +914,89 @@ impl Game {
         }
     }
 
-    /// Opening hands: 2-5 lands (3-4 of five cards or fewer are fine too); the first mulligan is free with more than two players.
-    pub fn mulligans(&mut self) {
-        for p in 0..self.pl.len() as u8 {
-            for k in 0..4 {
-                let q = &mut self.pl[p as usize];
-                q.library.append(&mut q.hand);
-                let mut lib = std::mem::take(&mut q.library);
-                self.rng.shuffle(&mut lib);
-                self.pl[p as usize].hand = lib.split_off(lib.len() - 7);
-                self.pl[p as usize].library = lib;
-                let hand = &self.pl[p as usize].hand;
-                let lands = hand.iter().filter(|&&c| self.def(c).types & LAND != 0).count();
-                let cheap = hand.iter().filter(|&&c| self.def(c).types & LAND == 0 && self.def(c).mv <= 3).count();
-                if k == 3 || (3..=5).contains(&lands) || (lands == 2 && cheap >= 3) {
-                    for _ in (self.pl.len() > 2) as i32..k {
-                        let i = self.worst_card(p).unwrap();
-                        let c = self.pl[p as usize].hand.remove(i);
-                        self.pl[p as usize].library.insert(0, c);
-                    }
-                    if k > 0 { say!(self, "{} mulligans {k}x", self.name(p)) }
-                    break;
-                }
+    /// What decides whether an opening hand is worth keeping: its lands, and the spells of three mana or less whose
+    /// colours those lands give.
+    pub fn hand_shape(&self, hand: &[CardId]) -> (usize, usize) {
+        let mut have = 0u8;
+        let mut lands = 0;
+        for &c in hand {
+            let d = self.def(c);
+            if d.types & LAND == 0 { continue }
+            lands += 1;
+            for a in &d.r.mana { for (k, x) in COLORS.iter().enumerate() { if a.c == "any" || a.c.contains(*x) { have |= 1 << k } } }
+            // a land that fetches one
+            if d.r.act.iter().any(|a| a.fx.iter().any(|f| matches!(f, Fx::Fetch { .. }))) { have = 31 }
+        }
+        let early = hand.iter().filter(|&&c| {
+            let d = self.def(c);
+            d.types & LAND == 0 && d.mv <= 3 && (0..5).all(|k| d.cost.c[k] == 0 || have >> k & 1 == 1)
+        }).count();
+        (lands, early)
+    }
+    /// Is this hand worth more than a mulligan? `down`: cards that went to the bottom.
+    pub fn keeps(&self, p: u8, hand: &[CardId], down: usize) -> bool {
+        let (lands, early) = self.hand_shape(hand);
+        let q = &self.pl[p as usize];
+        if q.land_count { return (2..=5).contains(&lands) }
+        match &self.db.decks[q.deck as usize].keep {
+            Some(t) if self.pl.len() == 2 => {
+                // the table is good to about 1.5 points: an unusual number of lands must be clearly better than a mulligan
+                let bar = if (2..=4).contains(&lands) { 0.0 } else { 2.0 };
+                t[(p != 0) as usize][down.min(2)][lands][early.min(5)] >= bar
             }
+            _ => (3..=4).contains(&lands) || (lands == 5 && early >= 2) || (lands == 2 && early >= 3),
+        }
+    }
+    /// The card to put on the bottom after a mulligan: a land beyond the third (the colour there is most of), or else
+    /// the spell that is hardest to cast.
+    fn to_the_bottom(&self, hand: &[CardId]) -> usize {
+        let (lands, _) = self.hand_shape(hand);
+        let same = |c: CardId| hand.iter().filter(|&&x| x == c).count();
+        let is_land = |k: usize| self.def(hand[k]).types & LAND != 0;
+        if lands > 3 || lands == hand.len() { return (0..hand.len()).filter(|&k| is_land(k)).max_by_key(|&k| same(hand[k])).unwrap() }
+        (0..hand.len()).filter(|&k| !is_land(k)).max_by_key(|&k| (self.def(hand[k]).mv, same(hand[k]))).unwrap()
+    }
+    /// London mulligans: seven new cards, then one to the bottom for each mulligan. The first is free with more than two players.
+    pub fn mulligans(&mut self) {
+        for p in 0..self.pl.len() as u8 { self.mulligan(p, None) }
+    }
+    /// Seven new cards, `down` of them put aside for the bottom: (hand, bottom, library).
+    pub fn deal(&mut self, p: u8, down: usize) -> (Vec<CardId>, Vec<CardId>, Vec<CardId>) {
+        let q = &mut self.pl[p as usize];
+        q.library.append(&mut q.hand);
+        let mut lib = std::mem::take(&mut q.library);
+        self.rng.shuffle(&mut lib);
+        let mut hand = lib.split_off(lib.len() - 7);
+        let bottom = (0..down).map(|_| hand.remove(self.to_the_bottom(&hand))).collect();
+        (hand, bottom, lib)
+    }
+    /// Deals until the hand has this shape (to measure what such a hand is worth).
+    pub fn deal_shape(&mut self, p: u8, down: usize, shape: (usize, usize)) {
+        loop {
+            let (hand, bottom, lib) = self.deal(p, down);
+            let (l, e) = self.hand_shape(&hand);
+            let q = &mut self.pl[p as usize];
+            q.library = bottom;
+            q.library.extend(lib);
+            q.hand = hand;
+            if (l, e.min(5)) == shape { return }
+        }
+    }
+    /// `force`: exactly this many mulligans (to measure what a hand is worth).
+    pub fn mulligan(&mut self, p: u8, force: Option<usize>) {
+        for k in 0..4 {
+            let down = k - (self.pl.len() > 2 && k > 0) as usize;
+            let (hand, bottom, mut lib) = self.deal(p, down);
+            let stop = match force { Some(n) => k == n, None => k == 3 || self.keeps(p, &hand, down) };
+            if self.log.is_some() {
+                let list = |v: &[CardId]| v.iter().map(|&c| self.def(c).name.clone()).collect::<Vec<_>>().join(", ");
+                let (shown, down) = (list(&hand), list(&bottom));
+                say!(self, "{} {}: {shown}{}", self.name(p), if stop { "keeps" } else { "mulligans" }, if down.is_empty() { String::new() } else { format!(" (bottom: {down})") });
+            }
+            for c in bottom { lib.insert(0, c) }
+            self.pl[p as usize].hand = hand;
+            self.pl[p as usize].library = lib;
+            if stop { return }
         }
     }
 }

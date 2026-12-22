@@ -12,4 +12,6 @@
   Alignment's zones or Jalum Tome more (Blue loses more: it must first survive).
 - The page: `tools/build_site.sh` after any change to `src/` or `data/`, then check it in a browser. New deck: also add it to
   `DECKS` in `src/web.rs` and to `docs/matrix.json`.
+- After a change that moves results, or for a new deck, run `duelsim hands` with all nine decks again (it writes `data/mulligans.json`),
+  and check it with `run DECK,DECK --land-count 2` (the old rule in seat 2).
 - The engine comes from edh-pod-sim (commit 0cc0dd8) and has diverged; Lathliss stays as a regression test of the shared rules.
