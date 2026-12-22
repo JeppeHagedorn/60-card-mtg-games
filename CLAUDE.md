@@ -9,7 +9,10 @@
 - Pilot changes: measure them on thousands of games, in mirrors (`--flat`, `--life-a` are the pattern) or against the
   previous binary on the same seeds. Read games with `watch` first: that is how most pilot bugs were found.
 - Tried without gain: a penalty for having less mana than the hand needs; other life weights than 4.2; valuing Hedron
-  Alignment's zones or Jalum Tome more (Blue loses more: it must first survive).
+  Alignment's zones or Jalum Tome more (Blue loses more: it must first survive);
+  a fixed preference for playing bounce lands early (Orzhov loses 2 points); the turns-until-the-loop estimate in `combo_eta`
+  is neutral for the default pilot.
+- Maybeboard cards no deck plays: `data/pool.json` (they need `oracle.json` and `cards.json` entries).
 - The page: `tools/build_site.sh` after any change to `src/` or `data/`, then check it in a browser. New deck: also add it to
   `DECKS` in `src/web.rs` and to `docs/matrix.json`.
 - After a change that moves results, or for a new deck, run `duelsim hands` with all nine decks again (it writes `data/mulligans.json`),

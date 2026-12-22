@@ -12,9 +12,10 @@ use std::sync::{Mutex, OnceLock};
 
 const ORACLE: &str = include_str!("../data/oracle.json");
 const CARDS: &str = include_str!("../data/cards.json");
+const POOL: &str = include_str!("../data/pool.json");
 const MULLIGANS: &str = include_str!("../data/mulligans.json");
 macro_rules! decks { ($($s:literal),*) => { [$(($s, include_str!(concat!("../data/decks/", $s, ".json")))),*] } }
-pub const DECKS: [(&str, &str); 9] = decks!["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant"];
+pub const DECKS: [(&str, &str); 13] = decks!["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "white2", "white3", "blue2", "bant2"];
 
 impl Game {
     /// Keeps the table for the replay; copies made to try something have no log and skip this.
@@ -151,7 +152,15 @@ fn meta() -> Result<Value, String> {
         }
         decks.push(json!({"slug": slug, "name": d["name"], "cards": d["cards"]}));
     }
-    Ok(json!({"decks": decks, "cards": cards}))
+    // more cards to edit decks with
+    let pool = parse(POOL)?;
+    for n in pool.as_array().ok_or("pool")? {
+        let n = n.as_str().ok_or("pool")?;
+        let mut c = oracle[n].clone();
+        if let Some(note) = rules["cards"][n]["note"].as_str() { c["note"] = json!(note) }
+        cards.insert(n.to_string(), c);
+    }
+    Ok(json!({"decks": decks, "cards": cards, "pool": pool}))
 }
 
 pub fn answer(q: &str) -> String {

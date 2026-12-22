@@ -54,10 +54,10 @@ document.addEventListener("click", e => {
 
 // ---- matrix
 function drawMatrix() {
-  const t = tables[pilotTable], all = tables.decks;
+  const t = tables[pilotTable], all = t.decks ?? tables.decks;
   const mean = a => { const o = all.filter(b => b !== a); return o.reduce((s, b) => s + t.win[a][b][0], 0) / o.length; };
   const order = [...all].sort((a, b) => mean(b) - mean(a));
-  const short = s => label(deck(s))[0];
+  const short = s => label(deck(s))[0].replace(/,.*/, "");
   $("#matrix-sub").textContent = t.note;
   $("#matrix").innerHTML = `<thead><tr><th><span>Win % of the row deck</span></th>${order.map(b => `<th scope="col">${short(b)}</th>`).join("")}<th scope="col">Average</th></tr></thead><tbody>` +
     order.map(a => `<tr><th scope="row">${short(a)}</th>` + order.map(b => {
@@ -65,7 +65,7 @@ function drawMatrix() {
       const [w, n] = t.win[a][b], x = Math.min(1, Math.abs(w - 50) / 35) * 62;
       return `<td><button style="--c:color-mix(in oklab, var(${w >= 50 ? "--a" : "--bad"}) ${x.toFixed(0)}%, var(--mid))" data-a="${a}" data-b="${b}" data-tip="${short(a)} wins ${w.toFixed(1)}% against ${short(b)} (±${(196 * Math.sqrt(w / 100 * (1 - w / 100) / n)).toFixed(1)}, ${n} games). Click to try it.">${w.toFixed(0)}</button></td>`;
     }).join("") + `<td class="mean">${mean(a).toFixed(0)}</td></tr>`).join("") + "</tbody>";
-  $("#pilot-seg").innerHTML = [["strong", "Strong pilot"], ["fast", "Fast pilot"]].map(([k, l]) => `<button data-t="${k}" aria-pressed="${k === pilotTable}">${l}</button>`).join("");
+  $("#pilot-seg").innerHTML = [["strong", "Strong pilot"], ["fast", "Fast pilot"], ["adjusted", "Adjusted decks"]].filter(x => tables[x[0]]).map(([k, l]) => `<button data-t="${k}" aria-pressed="${k === pilotTable}">${l}</button>`).join("");
 }
 $("#pilot-seg").onclick = e => { const t = e.target.dataset.t; if (t) { pilotTable = t; drawMatrix(); } };
 $("#matrix").onclick = e => {
@@ -86,7 +86,7 @@ function drawSides(open = [false, false]) {
       <p class="plan">${esc(cap(label(base)[1]))}</p>
       <details ${open[k] ? "open" : ""}><summary>${s.cards ? "Edited list" : "Card list"}, ${total} cards</summary>
       <ul class="list">${names.map(n => `<li class="${(cards[n] || 0) !== (base.cards[n] || 0) ? "changed" : ""}"><button class="pm" data-d="-1" data-n="${esc(n)}" aria-label="One less ${esc(n)}">−</button><span class="n">${cards[n] || 0}</span><button class="pm" data-d="1" data-n="${esc(n)}" aria-label="One more ${esc(n)}">+</button>${name(n)}<span class="cost">${cost(meta.cards[n].cost)}</span></li>`).join("")}</ul>
-      <div class="edit"><input type="text" list="pool" placeholder="Add a card from any of the decks" aria-label="Add a card">${s.cards ? `<button data-reset>Undo changes</button>` : ""}</div>
+      <div class="edit"><input type="text" list="pool" placeholder="Add a card (decks and maybeboards)" aria-label="Add a card">${s.cards ? `<button data-reset>Undo changes</button>` : ""}</div>
       ${total !== 60 || many.length ? `<p class="warn">${total !== 60 ? `${total} cards instead of 60. ` : ""}${many.length ? `More than four: ${esc(many.join(", "))}.` : ""}</p>` : ""}</details>`;
   });
 }
@@ -275,7 +275,7 @@ $("#life").onclick = e => { const t = e.target.dataset?.turn; if (t != null) sho
 try {
   [meta, tables] = await Promise.all([ask({ cmd: "meta" }), fetch("matrix.json").then(r => r.json())]);
   const pool = document.createElement("datalist"); pool.id = "pool";
-  pool.innerHTML = Object.keys(meta.cards).filter(n => meta.decks.some(d => d.cards[n])).sort().map(n => `<option value="${esc(n)}">`).join("");
+  pool.innerHTML = Object.keys(meta.cards).filter(n => meta.pool.includes(n) || meta.decks.some(d => d.cards[n])).sort().map(n => `<option value="${esc(n)}">`).join("");
   document.body.append(pool);
   const h = location.hash.match(/^#(\w+)-(\w+)-(\d+)$/);
   if (h && deck(h[1]) && deck(h[2])) { sides[0].slug = h[1]; sides[1].slug = h[2]; $("#seed").value = h[3]; }

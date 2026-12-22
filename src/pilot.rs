@@ -29,7 +29,7 @@ const EPS: f32 = 0.05;
 fn punch(p: i32, k: u32) -> f32 {
     let mut p = p.max(0) as f32;
     if k & CANT_ATTACK != 0 || (k & DEFENDER != 0 && k & CAN_ATTACK == 0) { p *= 0.4 }
-    if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
+    if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k >> PROT != 0 { p *= 1.35 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
     if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
     if k & LIFELINK != 0 { p *= 1.3 }
     if k & INFECT != 0 { p *= 1.5 }
@@ -67,6 +67,7 @@ impl Game {
         if k & DEATHTOUCH != 0 { v += 1.0 }
         if k & INDESTRUCTIBLE != 0 { v += 2.0 }
         if k & HEXPROOF != 0 { v += 0.8 }
+        if k >> PROT != 0 { v += 2.0 }
         if k & VIGILANCE != 0 { v += 0.05 * p }
         if k & CANT_BLOCK != 0 { v -= 0.5 }
         (v + 0.3 * attack).max(0.1)
@@ -75,7 +76,7 @@ impl Game {
         2.0 + 0.7 * m.charge as f32
     }
     /// Mana a permanent gives each turn.
-    fn mana_at(&self, m: &Perm) -> i32 {
+    pub fn mana_at(&self, m: &Perm) -> i32 {
         let d = self.def(m.card);
         match d.r.mana.first().and_then(|a| a.count.as_ref()) {
             Some(Num::Count(f)) => self.count(f, m.ctrl, m.id),
@@ -171,7 +172,7 @@ impl Game {
     }
     fn can_block(&self, b: &Perm, a_kw: u32) -> bool {
         self.ty(b) & CREATURE != 0 && !b.tapped && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0
-            && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0)
+            && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && a_kw >> PROT & self.colours(b) == 0
     }
     /// The damage opponents could do before p's next turn, against p's untapped creatures.
     fn danger(&self, p: u8) -> f32 {
@@ -302,7 +303,25 @@ impl Game {
         (0..self.bf.len()).filter(|&i| self.aimable(p, i, f)).max_by(|&a, &b| self.creature_value(a).total_cmp(&self.creature_value(b)))
     }
     pub fn targetable(&self, i: usize, by: u8) -> bool {
-        self.bf[i].ctrl == by || self.bf[i].kw & HEXPROOF == 0
+        // protection stops spells of its colour only; a deck of just that colour has no others
+        let prot = self.bf[i].kw >> PROT & 31;
+        self.bf[i].ctrl == by || (self.bf[i].kw & HEXPROOF == 0 && (prot == 0 || self.deck(by).colors as u32 & !prot != 0))
+    }
+    pub fn colours(&self, m: &Perm) -> u32 {
+        self.def(m.card).colors as u32
+    }
+    /// The colour p wants protection from: that of the opponents' creatures in play, then of their cards.
+    pub fn pick_colour(&self, p: u8) -> u8 {
+        let mut v = [0.0f32; 5];
+        for q in self.opps(p) {
+            let d = self.deck(q);
+            for &c in &d.cards { for (k, x) in v.iter_mut().enumerate() { if self.def(c).colors >> k & 1 == 1 { *x += 3.0 / d.cards.len() as f32 } } }
+        }
+        for i in 0..self.bf.len() {
+            if self.bf[i].ctrl == p || self.ty(&self.bf[i]) & CREATURE == 0 { continue }
+            for (k, x) in v.iter_mut().enumerate() { if self.colours(&self.bf[i]) >> k & 1 == 1 { *x += self.creature_value(i) } }
+        }
+        1 << (0..5).fold(0, |b, k| if v[k] > v[b] { k } else { b })
     }
     pub fn pick_damage_target(&self, to: &Sel, n: i32, c: &Ctx) -> Option<Target> {
         let w = self.weights(c.ctrl);
@@ -383,13 +402,34 @@ impl Game {
 
     // ---- main phase
     /// Lands: a tapped one unless an untapped one casts something now; coloured ones until there are three.
-    fn pick_land(&self, p: u8) -> Option<From> {
+    fn pick_land(&mut self, p: u8) -> Option<From> {
+        let o = self.land_options(p);
+        // the Monte Carlo pilot plays the next turns out for each: which land comes first decides when a hand works
+        match self.mc.filter(|m| m.seats >> p & 1 == 1 && !self.hidden) {
+            Some(mc) if o.len() > 1 && self.phase == Phase::Main1 => {
+                let l: Vec<Option<CardId>> = o.iter().map(|f| self.from_card(p, *f)).collect();
+                let k = self.mc_best(p, o.len(), mc, move |g, k| g.land = l[k]);
+                if k != 0 { say!(self, "  [looks ahead: {} before {}]", self.show(p, Action::Land(o[k])), self.show(p, Action::Land(o[0]))) }
+                Some(o[k])
+            }
+            _ => o.first().copied(),
+        }
+    }
+    fn find_land(&self, p: u8, c: CardId) -> Option<From> {
         let q = &self.pl[p as usize];
         if q.land_drops <= 0 { return None }
+        q.hand.iter().position(|&x| x == c).map(From::Hand)
+            .or_else(|| q.exile.iter().position(|e| e.card == c && e.until >= self.turn).map(From::Exile))
+    }
+    /// The different lands p can play, best first by a rule of thumb.
+    fn land_options(&self, p: u8) -> Vec<From> {
+        let q = &self.pl[p as usize];
+        if q.land_drops <= 0 { return vec![] }
         let mut opts: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
         opts.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         opts.retain(|(_, c)| self.def(*c).types & LAND != 0);
-        if opts.is_empty() { return None }
+        if opts.is_empty() { return vec![] }
+        if opts.iter().all(|o| o.1 == opts[0].1) { return vec![opts[0].0] }
         let mana = self.mana_available(p);
         let mut spells: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).filter(|(_, c)| self.def(*c).types & LAND == 0).collect();
         if let (true, Some(c)) = (q.cmd_zone, self.deck(p).commander) { spells.push((From::Cmd, c)) }
@@ -403,6 +443,12 @@ impl Game {
             let mut v = 0.0;
             if d.r.tapped { v += if need { -3.0 } else { 3.0 } }
             if col { v += if colored < 3 { 5.0 } else { 0.0 } } else { v += 1.0 }
+            // the quicker combo
+            if self.deck(p).loops {
+                let mut g = self.probe();
+                g.act(p, Action::Land(*f));
+                v += g.combo_plan(p) - self.combo_plan(p);
+            }
             // colours that no land gives yet
             let gives = |d: &Card, k: usize| d.r.mana.iter().any(|a| a.c.contains(COLORS[k]));
             for k in 0..5 {
@@ -417,7 +463,10 @@ impl Game {
             if matches!(f, From::Exile(_)) { v += 10.0 }
             v
         };
-        opts.into_iter().max_by(|a, b| v(&a.0, a.1).total_cmp(&v(&b.0, b.1))).map(|o| o.0)
+        opts.sort_by(|a, b| v(&b.0, b.1).total_cmp(&v(&a.0, a.1)));
+        let mut kinds: Vec<CardId> = vec![];
+        opts.retain(|o| { let new = !kinds.contains(&o.1); if new { kinds.push(o.1) } new });
+        opts.into_iter().map(|o| o.0).collect()
     }
     fn actions(&self, p: u8, instant: bool) -> Vec<Action> {
         let q = &self.pl[p as usize];
@@ -478,6 +527,7 @@ impl Game {
             } else if d.r.chapters.len() > 1 {
                 xs = (1..=d.r.chapters.len() as i32).collect();
             }
+            if d.r.buyback.is_some() { xs.push(BUYBACK) }
             for x in xs {
                 let a = Action::Cast(f, x);
                 if self.legal(p, a) { out.push(a) }
@@ -580,7 +630,10 @@ impl Game {
             if self.over || !self.pl[p as usize].alive { return }
             // a land that returns another waits until that one's mana is spent
             let mut late = None;
-            if let Some(f) = self.pick_land(p) {
+            // chosen once a turn; new cards can bring a first land
+            let planned = self.land.and_then(|c| self.find_land(p, c)).or_else(|| self.pick_land(p));
+            self.land = planned.and_then(|f| self.from_card(p, f));
+            if let Some(f) = planned {
                 if !self.from_card(p, f).map_or(false, |c| self.returns_land(c)) {
                     self.act(p, Action::Land(f));
                     self.frame();
@@ -723,7 +776,7 @@ impl Game {
         // does x (alone, fighting y) kill y?
         let kills = |x: &Perm, y: &Perm| {
             let first = |m: &Perm| m.kw & (FIRST | DOUBLE) != 0;
-            let raw = |x: &Perm, y: &Perm| y.kw & INDESTRUCTIBLE == 0 && x.p > 0 && (x.kw & DEATHTOUCH != 0 || hit(x) >= y.t - y.dmg);
+            let raw = |x: &Perm, y: &Perm| y.kw & INDESTRUCTIBLE == 0 && y.kw >> PROT & self.colours(x) == 0 && x.p > 0 && (x.kw & DEATHTOUCH != 0 || hit(x) >= y.t - y.dmg);
             raw(x, y) && !(first(y) && !first(x) && raw(y, x))
         };
         for &k in &order {

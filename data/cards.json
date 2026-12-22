@@ -46,8 +46,7 @@
 "Mentor of the Meek": {"trig": [{"on": "enter", "f": "creature you other power<=2", "pay": "{1}", "do": [{"do": "draw"}]}], "note": "pays whenever it can"},
 "Oblivion Ring": {"trig": [{"on": "enter_self", "do": [{"do": "remove", "how": "exile", "to": "permanent opp nonland"}]}], "value": 0, "note": "the card never comes back, even if Oblivion Ring leaves"},
 "Pacifism": {"aura": {"on": "creature opp", "kw": "cant_attack cant_block"}, "value": 0},
-"Pentarch Ward": {"aura": {"on": "creature you", "kw": "hexproof unblockable indestructible"}, "trig": [{"on": "enter_self", "do": [{"do": "draw"}]}], "value": 0,
- "note": "protection from the opponent's colour is modelled as hexproof, unblockable and indestructible: right against one colour, too good against two"},
+"Pentarch Ward": {"aura": {"on": "creature you", "protect": true}, "trig": [{"on": "enter_self", "do": [{"do": "draw"}]}], "value": 0, "note": "protection stops targeting only from a deck of just that colour"},
 "Raise the Alarm": {"spell": [{"do": "token", "name": "Soldier 1/1", "n": 2}]},
 "Veteran Armorsmith": {"stat": [{"f": "Soldier creature you other", "t": 1}], "value": 1},
 "Veteran Swordsmith": {"stat": [{"f": "Soldier creature you other", "p": 1}], "value": 1.5},
@@ -139,7 +138,7 @@
 "Azorius Chancery": {"tapped": true, "mana": [{"n": 2, "c": "WU", "both": true}], "trig": [{"on": "enter_self", "do": [{"do": "bounce_land"}]}]},
 "Simic Growth Chamber": {"tapped": true, "mana": [{"n": 2, "c": "GU", "both": true}], "trig": [{"on": "enter_self", "do": [{"do": "bounce_land"}]}]},
 "Scatter to the Winds": {"spell": [{"do": "counter", "f": "any"}], "awaken": "{3}"},
-"Whispers of the Muse": {"spell": [{"do": "draw"}], "buyback": "{5}", "hand": 1.3, "note": "buyback only with unbounded blue mana"},
+"Whispers of the Muse": {"spell": [{"do": "draw"}], "buyback": "{5}", "hand": 1.3, "note": "with unbounded blue mana it draws all but five cards at once"},
 "Dawnglow Infusion": {"spell": [{"do": "life", "n": "x"}, {"do": "life", "n": "x"}], "hand": 1.2, "note": "assumes both {G} and {W} are spent"},
 
 "Lathliss, Dragon Queen": {
@@ -223,6 +222,21 @@
 "Unexpected Windfall": {"discard_cost": 1, "spell": [{"do": "draw", "n": 2}, {"do": "token", "name": "Treasure", "n": 2}]},
 "Utvara Hellkite": {"trig": [{"on": "attack", "f": "Dragon creature you", "do": [{"do": "token", "name": "Dragon 6/6"}]}], "value": 7},
 "War Room": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{3}", "tap": true, "life": 1, "do": [{"do": "draw"}]}], "note": "always 1 life: right for mono-coloured commanders"},
-"Warstorm Surge": {"trig": [{"on": "enter", "f": "creature you", "do": [{"do": "damage", "n": "it.power", "to": "any_target"}]}]}
+"Warstorm Surge": {"trig": [{"on": "enter", "f": "creature you", "do": [{"do": "damage", "n": "it.power", "to": "any_target"}]}]},
+"Darien, King of Kjeldor": {"trig": [{"on": "hurt", "do": [{"do": "token", "name": "Soldier 1/1", "n": "x"}]}], "value": 1.5},
+"Indestructibility": {"aura": {"on": "creature you", "kw": "indestructible"}, "value": 0, "note": "only put on its owner's creatures"},
+"Perimeter Captain": {"note": "no life for blocking"},
+"Crusade": {"stat": [{"f": "white creature", "p": 1, "t": 1}]},
+"Wall of Omens": {"trig": [{"on": "enter_self", "do": [{"do": "draw"}]}]},
+"Wall of Blossoms": {"trig": [{"on": "enter_self", "do": [{"do": "draw"}]}]},
+"Hover Barrier": {},
+"Guardians of Meletis": {},
+"Wall of Frost": {"freezes": true, "value": 0.8},
+"Wall of Runes": {"trig": [{"on": "enter_self", "do": [{"do": "scry", "n": 1}]}]},
+"Geist of the Archives": {"trig": [{"on": "upkeep", "do": [{"do": "scry", "n": 1}]}], "value": 0.8},
+"Opt": {"spell": [{"do": "scry", "n": 1}, {"do": "draw"}], "hand": 1.3},
+"Impulse": {"spell": [{"do": "dig", "n": 4, "f": "any"}], "hand": 1.6},
+"Cryptic Serpent": {"less_self": "gy#instant | sorcery"},
+"Frogify": {"aura": {"on": "creature opp", "base": [1, 1]}, "value": 0, "note": "takes keywords and power and toughness, not triggered or other abilities"}
 }
 }

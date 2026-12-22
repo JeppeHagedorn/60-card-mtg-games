@@ -27,6 +27,9 @@ keywords! {
     CAN_ATTACK "can_attack" 22,
 }
 
+/// Protection from colours is five more keyword bits, in the order of `COLORS`.
+pub const PROT: u32 = 23;
+
 /// Subtypes that some filter mentions get a bit (interned while the mapping is parsed).
 static SUBS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 pub fn sub_bit(s: &str) -> u128 {
@@ -449,6 +452,8 @@ pub enum Ev {
     TargetedSelf,
     /// a player was dealt noncombat damage (`it.ctrl` is that player)
     Burned,
+    /// you were dealt damage (`x`)
+    Hurt,
     /// you cycled or discarded a card
     Discard,
     /// you put -1/-1 counters on a creature (`x` of them)
@@ -563,6 +568,11 @@ pub struct Aura {
     pub t: i32,
     #[serde(default)]
     pub kw: Kw,
+    /// protection from a colour chosen as it enters
+    #[serde(default)]
+    pub protect: bool,
+    /// the creature loses its abilities (here: keywords) and has this base power and toughness
+    pub base: Option<[i32; 2]>,
 }
 
 /// One entry of data/cards.json.
@@ -623,6 +633,8 @@ pub struct Rules {
     /// the other face
     pub back: Option<String>,
     pub delve: bool,
+    /// what this blocks doesn't untap in its controller's next untap step
+    pub freezes: bool,
     /// goes to the bottom of the library after resolving
     pub to_bottom: bool,
     /// the pilot wants copies of this in as many zones as possible

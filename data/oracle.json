@@ -197,12 +197,24 @@
   "type": "Enchantment",
   "text": "Dragon creatures you control get +3/+3."
  },
+ "Crusade": {
+  "cost": "{W}{W}",
+  "type": "Enchantment",
+  "text": "White creatures get +1/+1."
+ },
  "Crusader of Odric": {
   "cost": "{2}{W}",
   "type": "Creature — Human Soldier",
   "power": "*",
   "toughness": "*",
   "text": "Crusader of Odric's power and toughness are each equal to the number of creatures you control."
+ },
+ "Cryptic Serpent": {
+  "cost": "{5}{U}{U}",
+  "type": "Creature — Serpent",
+  "power": "6",
+  "toughness": "5",
+  "text": "This spell costs {1} less to cast for each instant and sorcery card in your graveyard."
  },
  "Curator of Mysteries": {
   "cost": "{2}{U}{U}",
@@ -215,6 +227,13 @@
   "cost": "{2}{R}",
   "type": "Artifact",
   "text": "{T}: Add {R}.\nAs this artifact enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste."
+ },
+ "Darien, King of Kjeldor": {
+  "cost": "{4}{W}{W}",
+  "type": "Legendary Creature — Human Soldier",
+  "power": "3",
+  "toughness": "3",
+  "text": "Whenever you're dealt damage, you may create that many 1/1 white Soldier creature tokens."
  },
  "Dawnglow Infusion": {
   "cost": "{X}{G/W}",
@@ -438,6 +457,11 @@
   "type": "Enchantment — Aura",
   "text": "Enchant creature\n{U}: Tap enchanted creature.\n{U}: Untap enchanted creature."
  },
+ "Frogify": {
+  "cost": "{1}{U}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEnchanted creature loses all abilities and is a blue Frog creature with base power and toughness 1/1. (It loses all other card types and creature types.)"
+ },
  "Galvanic Iteration": {
   "cost": "{U}{R}",
   "type": "Instant",
@@ -449,6 +473,13 @@
   "power": "4",
   "toughness": "4",
   "text": "Whenever another creature you control with power 3 or greater enters, you may draw a card."
+ },
+ "Geist of the Archives": {
+  "cost": "{2}{U}",
+  "type": "Creature — Spirit",
+  "power": "0",
+  "toughness": "4",
+  "text": "Defender\nAt the beginning of your upkeep, scry 1. (Look at the top card of your library. You may put that card on the bottom.)"
  },
  "Ghalta, Primal Hunger": {
   "cost": "{10}{G}{G}",
@@ -510,6 +541,13 @@
   "type": "Land — Desert",
   "text": "{T}: Add {C}.\n{1}, {T}, Sacrifice this land: Put a -1/-1 counter on target creature. Activate only as a sorcery."
  },
+ "Guardians of Meletis": {
+  "cost": "{3}",
+  "type": "Artifact Creature — Golem",
+  "power": "0",
+  "toughness": "6",
+  "text": "Defender (This creature can't attack.)"
+ },
  "Hapatra, Vizier of Poisons": {
   "cost": "{B}{G}",
   "type": "Legendary Creature — Human Cleric",
@@ -556,10 +594,27 @@
   "type": "Sorcery",
   "text": "Discover 10. If the discovered card's mana value is less than 10, create a number of tapped Treasure tokens equal to the difference. (To discover 10, exile cards from the top of your library until you exile a nonland card with mana value 10 or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random order.)"
  },
+ "Hover Barrier": {
+  "cost": "{2}{U}",
+  "type": "Creature — Illusion Wall",
+  "power": "0",
+  "toughness": "6",
+  "text": "Defender, flying"
+ },
+ "Impulse": {
+  "cost": "{1}{U}",
+  "type": "Instant",
+  "text": "Look at the top four cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order."
+ },
  "Increasing Vengeance": {
   "cost": "{R}{R}",
   "type": "Instant",
   "text": "Copy target instant or sorcery spell you control. If this spell was cast from a graveyard, copy that spell twice instead. You may choose new targets for the copies.\nFlashback {3}{R}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+ },
+ "Indestructibility": {
+  "cost": "{3}{W}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant permanent\nEnchanted permanent has indestructible. (Effects that say \"destroy\" don't destroy that permanent. A creature with indestructible can't be destroyed by damage.)"
  },
  "Insidious Will": {
   "cost": "{2}{U}{U}",
@@ -731,6 +786,11 @@
   "type": "Enchantment",
   "text": "When this enchantment enters, exile another target nonland permanent.\nWhen this enchantment leaves the battlefield, return the exiled card to the battlefield under its owner's control."
  },
+ "Opt": {
+  "cost": "{U}",
+  "type": "Instant",
+  "text": "Scry 1. (Look at the top card of your library. You may put that card on the bottom.)\nDraw a card."
+ },
  "Orb of Dragonkind": {
   "cost": "{1}{R}",
   "type": "Artifact",
@@ -762,6 +822,13 @@
   "cost": "{2}{W}",
   "type": "Enchantment — Aura",
   "text": "Enchant creature\nAs this Aura enters, choose a color.\nWhen this Aura enters, draw a card.\nEnchanted creature has protection from the chosen color. This effect doesn't remove this Aura."
+ },
+ "Perimeter Captain": {
+  "cost": "{W}",
+  "type": "Creature — Human Soldier",
+  "power": "0",
+  "toughness": "4",
+  "text": "Defender\nWhenever a creature you control with defender blocks, you may gain 2 life."
  },
  "Phantasmal Bear": {
   "cost": "{U}",
@@ -1134,6 +1201,20 @@
   "loyalty": "5",
   "text": "+1: Until your next turn, whenever a creature deals combat damage to Vraska, destroy that creature.\n−3: Destroy target nonland permanent.\n−7: Create three 1/1 black Assassin creature tokens with \"Whenever this token deals combat damage to a player, that player loses the game.\""
  },
+ "Wall of Blossoms": {
+  "cost": "{1}{G}",
+  "type": "Creature — Plant Wall",
+  "power": "0",
+  "toughness": "4",
+  "text": "Defender\nWhen this creature enters, draw a card."
+ },
+ "Wall of Frost": {
+  "cost": "{1}{U}{U}",
+  "type": "Creature — Wall",
+  "power": "0",
+  "toughness": "7",
+  "text": "Defender\nWhenever this creature blocks a creature, that creature doesn't untap during its controller's next untap step."
+ },
  "Wall of Limbs": {
   "cost": "{2}{B}",
   "type": "Creature — Zombie Wall",
@@ -1141,12 +1222,26 @@
   "toughness": "3",
   "text": "Defender (This creature can't attack.)\nWhenever you gain life, put a +1/+1 counter on this creature.\n{5}{B}{B}, Sacrifice this creature: Target player loses X life, where X is this creature's power."
  },
+ "Wall of Omens": {
+  "cost": "{1}{W}",
+  "type": "Creature — Wall",
+  "power": "0",
+  "toughness": "4",
+  "text": "Defender\nWhen this creature enters, draw a card."
+ },
  "Wall of Resurgence": {
   "cost": "{2}{W}",
   "type": "Creature — Wall",
   "power": "0",
   "toughness": "6",
   "text": "Defender\nWhen this creature enters, you may put three +1/+1 counters on target land you control. If you do, that land becomes a 0/0 Elemental creature with haste that's still a land."
+ },
+ "Wall of Runes": {
+  "cost": "{U}",
+  "type": "Creature — Wall",
+  "power": "0",
+  "toughness": "4",
+  "text": "Defender (This creature can't attack.)\nWhen this creature enters, scry 1. (Look at the top card of your library. You may put that card on the bottom.)"
  },
  "War Room": {
   "cost": "",

@@ -86,45 +86,82 @@ impl Game {
             (n >= 2 && mask >> c & 1 == 1 && !a.sac && !a.uncounter).then_some(if a.both { mask & !(1 << c) } else { mask })
         })
     }
-    /// How good a permanent is as the mana source of the untap loop: 0 (useless) to 1 (ready).
-    fn engine(&self, i: usize) -> f32 {
-        let m = &self.bf[i];
-        let r = &self.def(m.card).r;
-        if r.mana.iter().any(|a| a.both) { return if m.awake { 1.0 } else { 0.0 } }
-        match r.mana.iter().find_map(|a| a.count.as_ref()) {
-            Some(k) => if self.num(k, &self.ctx(m.ctrl, self.view(i))) >= 2 { 1.0 } else { 0.75 },
-            None => 0.0,
+    /// In how many of p's own turns the untap loop can start (0: this turn), by the quickest route: the pieces in hand and in
+    /// play, the mana of each turn, summoning sickness, and for a missing piece the usual wait until it is drawn.
+    /// `skip`: a permanent to leave out.
+    pub fn combo_eta(&self, p: u8, skip: Option<usize>) -> f32 {
+        const FAR: f32 = 14.0;
+        let q = &self.pl[p as usize];
+        let mine: Vec<usize> = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && Some(i) != skip).collect();
+        let now = self.active == p && self.phase != Phase::Combat;
+        let first = if now { 0 } else { 1 };
+        // kinds of card
+        let aura = |d: &Card| d.r.untaps.is_some();
+        let double = |d: &Card| d.types & LAND != 0 && d.r.mana.iter().any(|a| a.both);
+        let counter = |d: &Card| d.types & CREATURE != 0 && d.r.mana.iter().any(|a| a.count.is_some());
+        let wakes = |d: &Card| d.types & CREATURE != 0 && d.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::Choose { of } if of.iter().flatten().any(|f| matches!(f, Fx::Awaken)))));
+        let held = |f: &dyn Fn(&Card) -> bool| q.hand.iter().filter(|&&c| f(self.def(c))).count();
+        // turns until one of these is drawn
+        let wait = |f: &dyn Fn(&Card) -> bool| {
+            let k = q.library.iter().filter(|&&c| f(self.def(c))).count();
+            if k == 0 { FAR } else { ((q.library.len() + 1) as f32 / (k + 1) as f32).min(FAR) }
+        };
+        let have = |f: &dyn Fn(&Card) -> bool| if held(f) > 0 { 0.0 } else { wait(f) };
+        // the mana of a coming turn, with a land each turn while there are any
+        let lands = held(&|d| d.types & LAND != 0) as f32;
+        let base: i32 = mine.iter().map(|&i| self.mana_at(&self.bf[i])).sum();
+        let left = self.mana_available(p) as f32;
+        let mana = |t: i32| {
+            if t == 0 { return left + (q.land_drops > 0 && lands > 0.0) as u8 as f32 }
+            let drops = t as f32 + (now && q.land_drops > 0) as u8 as f32;
+            base as f32 + drops.min(lands) + 0.4 * (drops - lands).max(0.0)
+        };
+        let paid = |from: f32, need: f32| {
+            let mut t = (from.ceil() as i32).max(first);
+            while t < FAR as i32 && mana(t) < need { t += 1 }
+            t as f32
+        };
+        let ready = |i: usize| { let m = &self.bf[i]; if (m.sick && m.kw & HASTE == 0) || m.tapped { 1.0f32.max(first as f32) } else { first as f32 } };
+        let worn = |i: usize| self.bf.iter().any(|a| a.ctrl == p && a.attached == self.bf[i].id && aura(self.def(a.card)));
+        let a = have(&aura);
+        let mut best = FAR;
+        // a source in play
+        let walls = mine.iter().filter(|&&i| self.bf[i].kw & DEFENDER != 0).count();
+        for &i in &mine {
+            let d = self.def(self.bf[i].card);
+            let t = if double(d) && self.bf[i].awake { ready(i) } else if counter(d) {
+                // it needs a second defender
+                if walls >= 2 { ready(i) } else { ready(i).max(paid(have(&|d| d.kw & DEFENDER != 0), 3.0)) }
+            } else { continue };
+            best = best.min(if worn(i) { t } else { t.max(paid(a, 3.0)) });
         }
+        // the creature that makes the mana, still to be cast
+        let t = paid(have(&counter), 3.0) + 1.0;
+        let t = if walls >= 1 || held(&|d| d.kw & DEFENDER != 0 && !counter(d)) > 0 { t } else { t.max(have(&|d| d.kw & DEFENDER != 0 && !counter(d)) + 1.0) };
+        best = best.min(t.max(paid(a, 3.0)));
+        // a land that gives two, to be awakened
+        let l = if mine.iter().any(|&i| double(self.def(self.bf[i].card)) && !self.bf[i].awake) { 0.0 } else { have(&double) };
+        let t = paid(have(&wakes).max(l), 3.0);
+        best = best.min(if mana(t as i32) >= 6.0 { t.max(paid(a, 3.0)) } else { (t + 1.0).max(paid(a, 3.0)) });
+        best
     }
-    /// How close p is to unbounded mana and a use for it, as a share of the settings' `plan`: the product of
-    /// the source, the Aura and an outlet, each by where it is (in play, in hand, still to be drawn).
-    pub fn combo_plan(&self, p: u8) -> f32 {
+    /// What the untap loop is worth to p before it runs: the settings' `plan`, less for every turn it is away, and less without a use for the mana.
+    pub fn combo_plan(&self, p: u8) -> f32 { self.plan_without(p, None) }
+    fn plan_without(&self, p: u8, skip: Option<usize>) -> f32 {
         if !self.deck(p).loops { return 0.0 }
         let q = &self.pl[p as usize];
         let held = |f: &dyn Fn(&Card) -> bool| q.hand.iter().filter(|&&c| f(self.def(c))).count();
-        let mine = |f: &dyn Fn(&Card) -> bool| self.bf.iter().filter(|m| m.ctrl == p && f(self.def(m.card))).count();
-        let double = |d: &Card| d.types & LAND != 0 && d.r.mana.iter().any(|a| a.both);
-        let wakes = |d: &Card| d.types & CREATURE != 0 && d.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::Choose { of } if of.iter().flatten().any(|f| matches!(f, Fx::Awaken)))));
-        let mut e = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p).map(|i| self.engine(i)).fold(0.15, f32::max);
-        if held(&|d| d.types & CREATURE != 0 && d.r.mana.iter().any(|a| a.count.is_some())) > 0 { e = e.max(0.5) }
-        if held(&wakes) > 0 { if mine(&double) > 0 { e = e.max(0.5) } else if held(&double) > 0 { e = e.max(0.4) } }
+        let mut o = self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.toughness_dmg).count() as f32
+            + 0.8 * held(&|d| d.r.toughness_dmg || d.r.buyback.is_some()) as f32 + 0.5 * held(&|d| d.cost.x > 0) as f32;
         let auras = held(&|d| d.r.untaps.is_some());
-        let on = self.untapper(p).is_some();
-        // on a source that cannot tap yet the Aura is only exposed
-        let ready = self.untapper(p).map_or(false, |(i, _)| !self.bf[i].sick || self.bf[i].kw & HASTE != 0);
-        let f = if on && ready { 1.0 } else if on { 0.6 } else if auras > 0 { 0.7 } else { 0.15 };
-        let mut o = mine(&|d| d.r.toughness_dmg) as f32 + 0.7 * held(&|d| d.r.toughness_dmg || d.r.buyback.is_some()) as f32
-            + 0.5 * held(&|d| d.cost.x > 0) as f32;
-        if auras > on as usize && (0..self.bf.len()).any(|i| self.bf[i].ctrl == p && self.mills(i)) { o += 0.7 }
-        self.set.plan * e * f * (0.6 + 0.4 * o.min(1.0))
+        if auras > self.untapper(p).is_none() as usize && (0..self.bf.len()).any(|i| self.bf[i].ctrl == p && self.mills(i)) { o += 0.8 }
+        self.set.plan * self.set.delay.powf(self.combo_eta(p, skip)) * (0.6 + 0.4 * o.min(1.0))
     }
     /// What losing this creature would cost the plan.
     pub fn plan_loss(&self, i: usize) -> f32 {
         let p = self.bf[i].ctrl;
         if !self.deck(p).loops { return 0.0 }
-        let e = self.engine(i);
-        if e == 0.0 || (0..self.bf.len()).any(|j| j != i && self.bf[j].ctrl == p && self.engine(j) >= e && !self.bf.iter().any(|a| a.attached == self.bf[i].id && self.def(a.card).r.untaps.is_some())) { return 0.0 }
-        0.7 * self.combo_plan(p)
+        (self.combo_plan(p) - self.plan_without(p, Some(i))).max(0.0)
     }
     /// A creature that taps to mill opponents.
     pub fn mills(&self, i: usize) -> bool {

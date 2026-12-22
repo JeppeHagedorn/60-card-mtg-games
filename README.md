@@ -17,6 +17,8 @@ Written in Rust; the engine is adapted from a Commander pod simulator.
 | `izzet` | #8 spellslinger, copy loops | 5 / 14 |
 | `bant` | #9 defenders, Freed from the Real loops | 6 / 16 |
 
+Variants: `white2` (White as listed on TappedOut), `white3` (softer), `blue2` and `bant2` (stronger); see "A fairer field".
+
 ## Use
 ```
 cargo build --release
@@ -42,19 +44,19 @@ Win % of the row deck, default pilot, 4,000 games per pair (±1.5 points):
 
 | | green | red | white | black | blue | golgari | orzhov | izzet | bant | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 57 | 33 | 32 | 62 | 57 | 55 | 64 | 62 | 53 |
-| red | 43 | - | 36 | 39 | 58 | 62 | 42 | 53 | 56 | 48 |
-| white | 67 | 64 | - | 60 | 77 | 79 | 65 | 75 | 77 | 71 |
-| black | 68 | 61 | 40 | - | 64 | 67 | 57 | 56 | 79 | 62 |
-| blue | 38 | 42 | 23 | 36 | - | 55 | 41 | 55 | 62 | 44 |
-| golgari | 43 | 38 | 21 | 33 | 45 | - | 42 | 43 | 72 | 42 |
-| orzhov | 45 | 58 | 35 | 43 | 59 | 58 | - | 54 | 62 | 52 |
-| izzet | 36 | 47 | 25 | 44 | 45 | 57 | 46 | - | 64 | 46 |
-| bant | 38 | 44 | 23 | 21 | 38 | 28 | 38 | 36 | - | 33 |
+| green | - | 57 | 32 | 31 | 62 | 56 | 55 | 65 | 63 | 53 |
+| red | 43 | - | 35 | 39 | 58 | 62 | 41 | 53 | 56 | 48 |
+| white | 68 | 65 | - | 59 | 77 | 76 | 63 | 76 | 75 | 70 |
+| black | 69 | 61 | 41 | - | 64 | 66 | 57 | 55 | 81 | 62 |
+| blue | 38 | 42 | 23 | 36 | - | 54 | 41 | 56 | 61 | 44 |
+| golgari | 44 | 38 | 24 | 34 | 46 | - | 43 | 42 | 73 | 43 |
+| orzhov | 45 | 59 | 37 | 43 | 59 | 57 | - | 53 | 62 | 52 |
+| izzet | 35 | 47 | 24 | 45 | 44 | 58 | 47 | - | 65 | 46 |
+| bant | 37 | 44 | 25 | 19 | 39 | 27 | 38 | 35 | - | 33 |
 
 This measures how well each deck does with a simple pilot, not how strong it is in good hands.
 
-Both sides with Monte Carlo (`--mc 16`), 300 games per pair (±6 points per matchup, about ±2.0 on the mean):
+Both sides with Monte Carlo (`--mc 16`), measured before the last changes to the pilot and to Pentarch Ward, 300 games per pair (±6 points per matchup, about ±2.0 on the mean):
 
 | | green | red | white | black | blue | golgari | orzhov | izzet | bant | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -70,6 +72,26 @@ Both sides with Monte Carlo (`--mc 16`), 300 games per pair (±6 points per matc
 
 Monte Carlo beats the default pilot in mirrors (150 games, ±8, before the mulligan tables): green 62%, white 69%, blue 61%, izzet 58%, bant 55%.
 With it Golgari gains about 10 points and Izzet 6, White and Black lose 4-5, but White stays first and Bant last.
+
+### A fairer field
+`white3` is White's TappedOut list with 2 Angelic Gift for 2 Veteran Swordsmith. `blue2` has 2 Cryptic Serpent for 2 Jalum Tome.
+`bant2` has 3 Wall of Blossoms and 3 Wall of Omens for 3 Portcullis Vine and 3 Jeskai Barricade.
+Default pilot, 3,000 games per pair (±1.8 points):
+
+| | green | red | white3 | black | blue2 | golgari | orzhov | izzet | bant2 | mean |
+|---|---|---|---|---|---|---|---|---|---|---|
+| green | - | 56 | 52 | 31 | 53 | 57 | 56 | 66 | 55 | 53 |
+| red | 44 | - | 48 | 40 | 54 | 63 | 42 | 52 | 48 | 49 |
+| white3 | 48 | 52 | - | 38 | 52 | 64 | 53 | 61 | 59 | 54 |
+| black | 69 | 60 | 62 | - | 60 | 66 | 57 | 54 | 75 | 63 |
+| blue2 | 47 | 46 | 48 | 40 | - | 62 | 48 | 62 | 63 | 52 |
+| golgari | 43 | 37 | 36 | 34 | 38 | - | 43 | 41 | 68 | 43 |
+| orzhov | 44 | 58 | 47 | 43 | 52 | 57 | - | 54 | 54 | 51 |
+| izzet | 34 | 48 | 39 | 46 | 38 | 59 | 46 | - | 59 | 46 |
+| bant2 | 45 | 52 | 41 | 25 | 37 | 32 | 46 | 41 | - | 40 |
+
+With `white2` instead, White averages 58 in this field. Black is then the strongest deck.
+`data/pool.json` lists more cards from the maybeboards that are described and can be tried on the web page.
 
 ## How it works
 - Mulligans (London): each deck has a table of what keeping a hand is worth against another mulligan, by cards in hand, lands,
@@ -92,5 +114,7 @@ With it Golgari gains about 10 points and Izzet 6, White and Black lose 4-5, but
 - No full stack: a spell can be countered once, then resolves. Nothing is cast in response to removal.
 - Instants are cast in your own main phase, as combat tricks after blocks, as counterspells, or at the opponent's end step.
 - The pilot looks only one play ahead. It values the pieces of a combo by how close they are to working (Bant's untap
-  loops, Hedron Alignment), but doesn't plan several turns, play around cards or bluff.
+  loops, Hedron Alignment), but doesn't play around cards or bluff.
+  Only the Monte Carlo pilot plays the next turns out, for its plays and for which land to play first.
+- Protection from a colour stops damage and blocks, but targeting only from a deck of just that colour.
 - Single games only, no sideboarding.

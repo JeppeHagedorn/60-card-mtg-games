@@ -33,7 +33,7 @@ fn real_main() -> Result<(), String> {
     if cmd == "matrix" { return matrix(db, &slugs, &names, num("-n", "1000")? as u64, num("--seed", "1")? as u64, num("--mc", "0")? as u32, num("--life", "4.2")? as f32) }
     if !(2..=4).contains(&names.len()) { return Err("2 to 4 decks".into()) }
     let decks: Vec<usize> = names.iter().map(|n| slugs.iter().position(|s| s == n).unwrap()).collect();
-    let set: &'static Settings = Box::leak(Box::new(Settings { focus: num("--focus", "1.5")? as f32, life_w: num("--life", "4.2")? as f32, plan: num("--plan", "25")? as f32, hold: num("--hold", "2.5")? as f32, wish: num("--wish", "1")? as f32, max_turns: 200 }));
+    let set: &'static Settings = Box::leak(Box::new(Settings { focus: num("--focus", "1.5")? as f32, life_w: num("--life", "4.2")? as f32, plan: num("--plan", "25")? as f32, delay: num("--delay", "0.9")? as f32, hold: num("--hold", "2.5")? as f32, wish: num("--wish", "1")? as f32, max_turns: 200 }));
     let mask = |k: &str| -> Result<u8, String> {
         Ok(opt(k, "").split(',').filter(|s| !s.is_empty())
             .map(|s| s.parse::<u8>().ok().filter(|n| (1..=4).contains(n)).ok_or(format!("{k}: seats 1-4, e.g. 1,3")))

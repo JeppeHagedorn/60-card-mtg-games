@@ -44,6 +44,10 @@ pub struct Perm {
     /// under another player's control until end of turn: whose it is
     pub stolen: Option<u8>,
     pub loy_used: bool,
+    /// skips its next untap
+    pub frozen: bool,
+    /// an Aura's chosen colour, as a mask
+    pub chosen: u8,
     pub guard: bool,
     pub awake: bool,
     /// regeneration shields
@@ -161,6 +165,9 @@ pub struct Ctx {
     pub tgt: u32,
 }
 
+/// `Cast` with this in place of X: with buyback.
+pub const BUYBACK: i32 = 2;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum From {
     Hand(usize),
@@ -219,6 +226,8 @@ pub struct Settings {
     pub life_w: f32,
     /// what an assembled combo is worth to the pilot; the pieces count by how close they are
     pub plan: f32,
+    /// a combo one turn further away is worth this share
+    pub delay: f32,
     /// mana kept for a counterspell in hand
     pub hold: f32,
     /// likewise for a card wanted in every zone
@@ -227,7 +236,7 @@ pub struct Settings {
 }
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { focus: 1.5, life_w: 4.2, plan: 25.0, hold: 2.5, wish: 1.0, max_turns: 200 }
+        Settings { focus: 1.5, life_w: 4.2, plan: 25.0, delay: 0.9, hold: 2.5, wish: 1.0, max_turns: 200 }
     }
 }
 
@@ -247,6 +256,8 @@ pub struct Game {
     pub depth: u8,
     /// copies: the library order and opponents' hands aren't known, so cards are drawn at random
     pub hidden: bool,
+    /// the land chosen for this turn, not played yet
+    pub land: Option<CardId>,
     queue: Vec<Pending>,
     pub log: Option<Vec<String>>,
     /// with a log: the table after each play (and how many lines the log had)
@@ -322,7 +333,7 @@ impl Game {
         }).collect();
         Game {
             db, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
-            next_id: 1, depth: 0, hidden: false, queue: vec![], log: None, frames: vec![], stats: Stats::default(), mc: None, over: false, passed: false,
+            next_id: 1, depth: 0, hidden: false, land: None, queue: vec![], log: None, frames: vec![], stats: Stats::default(), mc: None, over: false, passed: false,
             aim: 0, fizzled: false, looping: false, died: 0, fog: false, lw: 3.0,
         }
     }
@@ -331,7 +342,7 @@ impl Game {
         Game {
             db: self.db, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
-            depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), log: None, frames: vec![], stats: self.stats.clone(), mc: self.mc,
+            depth: self.depth, hidden: self.hidden, land: self.land, queue: self.queue.clone(), log: None, frames: vec![], stats: self.stats.clone(), mc: self.mc,
             over: self.over, passed: self.passed, aim: self.aim, fizzled: self.fizzled, looping: self.looping, died: self.died, fog: self.fog, lw: self.lw,
         }
     }
@@ -507,6 +518,16 @@ impl Game {
             let Some(e) = &self.def(self.bf[i].card).r.aura else { continue };
             match self.idx(self.bf[i].attached) {
                 Some(j) => {
+                    if let Some(b) = e.base {
+                        let d = self.def(self.bf[j].card);
+                        // variable power and toughness count as printed 0/0 here
+                        let own = self.bf[j].tbase.unwrap_or([d.p, d.t]);
+                        let cda = d.r.cda.as_ref().map(|n| self.num(n, &self.ctx(self.bf[j].ctrl, self.view(j))));
+                        self.bf[j].p += b[0] - cda.unwrap_or(own[0]);
+                        self.bf[j].t += b[1] - cda.unwrap_or(own[1]);
+                        self.bf[j].kw &= !d.kw;
+                    }
+                    self.bf[j].kw |= (self.bf[i].chosen as u32) << PROT;
                     self.bf[j].p += e.p;
                     self.bf[j].t += e.t;
                     self.bf[j].kw |= e.kw.0;
@@ -681,7 +702,7 @@ impl Game {
     /// The largest X payable.
     pub fn max_x(&self, p: u8, card: CardId, from: From) -> i32 {
         let v = self.card_view(card, p);
-        if self.pl[p as usize].infinite && self.can_pay(p, &self.spell_cost(p, card, from, 200), Some(&v), 0) { return 200 }
+        if self.pl[p as usize].infinite && self.can_pay(p, &self.spell_cost(p, card, from, 2000), Some(&v), 0) { return 2000 }
         let mut x = 0;
         while x < 60 && self.can_pay(p, &self.spell_cost(p, card, from, x + 1), Some(&v), 0) { x += 1 }
         x
@@ -737,7 +758,7 @@ impl Game {
         let mut def = self.def(card);
         let mut m = Perm {
             id, card, owner, ctrl, tapped: tapped || def.r.tapped, sick: true, counters: 0, charge: 0, dmg: 0,
-            deathtouched: false, attached: 0, attacking, attacked: false, at_pw: 0, stolen: None, loy_used: false, guard: false, awake: false,
+            deathtouched: false, attached: 0, attacking, attacked: false, at_pw: 0, stolen: None, loy_used: false, frozen: false, chosen: 0, guard: false, awake: false,
             shield: 0, front: None, myriad, hidden: None, orig: None, tp: 0,
             tt: 0, tkw: if haste { HASTE } else { 0 }, tbase: None, tsub: 0, p: 0, t: 0, kw: 0, subs: 0,
         };
@@ -834,7 +855,7 @@ impl Game {
         let bit = 1u32 << ev as u32;
         let equipped = ev == Ev::AttackEquipped;
         let own = matches!(ev, Ev::EnterSelf | Ev::DieSelf | Ev::AttackSelf | Ev::HitSelf | Ev::TargetedSelf);
-        let mine = matches!(ev, Ev::Upkeep | Ev::Wither | Ev::GainLife | Ev::Discard);
+        let mine = matches!(ev, Ev::Upkeep | Ev::Wither | Ev::GainLife | Ev::Discard | Ev::Hurt);
         for i in 0..self.bf.len() {
             let (card, id, ctrl) = (self.bf[i].card, self.bf[i].id, self.bf[i].ctrl);
             let d = self.def(card);
@@ -978,6 +999,7 @@ impl Game {
         if n <= 0 || !self.pl[q as usize].alive { return }
         if src.kw & INFECT != 0 { self.pl[q as usize].poison += n } else { self.pl[q as usize].life -= n }
         self.pl[q as usize].dmg_turn += n;
+        self.emit_n(Ev::Hurt, *src, q, n);
         if !combat { self.emit(Ev::Burned, View { ctrl: q, ..*src }, q) }
         self.stats.dmg_dealt[src.ctrl as usize] += n;
         if combat && src.commander { self.pl[q as usize].cmd_dmg[src.ctrl as usize] += n }
@@ -985,7 +1007,7 @@ impl Game {
         if combat && self.monarch == Some(q) { self.set_monarch(src.ctrl) }
     }
     pub fn dmg_perm(&mut self, i: usize, n: i32, src: &View) {
-        if n <= 0 { return }
+        if n <= 0 || self.bf[i].kw >> PROT & src.colors as u32 != 0 { return }
         if self.ty(&self.bf[i]) & PLANESWALKER != 0 {
             self.bf[i].charge -= n;
             if src.kw & LIFELINK != 0 { self.gain(src.ctrl, n) }
@@ -1430,6 +1452,15 @@ impl Game {
             }
         }
     }
+    /// The cost of a `Cast`, with buyback if it is wanted.
+    fn cast_cost(&self, p: u8, card: CardId, f: From, x: i32, a: Action) -> Cost {
+        let mut k = self.spell_cost(p, card, f, x);
+        if let (Some(b), Action::Cast(_, BUYBACK)) = (&self.def(card).r.buyback, a) {
+            for i in 0..5 { k.c[i] += b.c[i] }
+            k.g += b.g;
+        }
+        k
+    }
     pub fn legal(&self, p: u8, a: Action) -> bool {
         match a {
             Action::Pass => true,
@@ -1441,7 +1472,7 @@ impl Game {
                 let hand = self.pl[p as usize].hand.len() as i32 - matches!(f, From::Hand(_)) as i32;
                 d.types & LAND == 0 && hand >= d.r.discard_cost && self.has_sacrifice(p, &d.r.sac_cost, 0, d.r.sac_n)
                     && d.r.aura.as_ref().map_or(true, |a| (0..self.bf.len()).any(|i| self.aimable(p, i, &a.on)))
-                    && self.can_pay(p, &self.spell_cost(p, card, f, x), Some(&self.card_view(card, p)), 0)
+                    && self.can_pay(p, &self.cast_cost(p, card, f, x, a), Some(&self.card_view(card, p)), 0)
             }
             Action::Ability(id, k) => {
                 let Some(i) = self.idx(id) else { return false };
@@ -1573,7 +1604,8 @@ impl Game {
                 let card = self.from_card(p, f).unwrap();
                 let d = self.def(card);
                 let v = self.card_view(card, p);
-                let cost = self.spell_cost(p, card, f, if d.cost.x > 0 { x } else { 0 });
+                let cost = self.cast_cost(p, card, f, if d.cost.x > 0 { x } else { 0 }, a);
+                let bought = d.r.buyback.is_some() && x == BUYBACK;
                 let delved = if d.r.delve { d.cost.g as i32 - cost.g as i32 } else { 0 };
                 if d.r.harmonize && matches!(f, From::Gy(_)) { if let Some(i) = self.helper(p) { self.bf[i].tapped = true } }
                 let mut haste = self.pay(p, &cost, Some(&v), 0);
@@ -1621,6 +1653,10 @@ impl Game {
                     }
                     if self.over { return }
                     self.resolve_aimed(p, card, x, haste, aim, gone);
+                    if bought {
+                        let q = &mut self.pl[p as usize];
+                        if let Some(k) = q.gy.iter().rposition(|&c| c == card) { q.gy.remove(k); q.hand.push(card) }
+                    }
                     // flashback: exiled instead of back to the graveyard
                     if matches!(f, From::Gy(_)) {
                         let q = &mut self.pl[p as usize];
@@ -1708,6 +1744,7 @@ impl Game {
             let id = self.enter(card, p, p, x, false, haste, None);
             let k = self.idx(id).unwrap();
             self.bf[k].attached = t;
+            if a.protect { self.bf[k].chosen = self.pick_colour(p) }
             say!(self, "    on {}", self.def(self.bf[i].card).name);
             self.target_event(i, p);
             self.refresh();
@@ -1781,9 +1818,11 @@ impl Game {
             q.entered = 0;
         }
         self.pl[p as usize].land_drops = 1;
+        self.land = None;
         for m in &mut self.bf {
             if m.ctrl == p {
-                m.tapped = false;
+                m.tapped = m.tapped && m.frozen;
+                m.frozen = false;
                 m.sick = false;
                 m.loy_used = false;
                 m.guard = false;
@@ -1957,6 +1996,9 @@ impl Game {
                 for &k in b {
                     say!(self, "  {} blocks {}", self.def(self.bf[self.idx(k).unwrap()].card).name, self.def(self.bf[self.idx(*a).unwrap()].card).name);
                 }
+            }
+            for (a, _, b) in &blocks {
+                if b.iter().any(|&k| self.idx(k).map_or(false, |k| self.def(self.bf[k].card).r.freezes)) { if let Some(i) = self.idx(*a) { self.bf[i].frozen = true } }
             }
             self.frame();
             self.combat_tricks(p, &blocks);

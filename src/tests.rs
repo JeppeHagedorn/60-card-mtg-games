@@ -8,7 +8,7 @@ fn db() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
     D.get_or_init(|| Db::load(".", &["lathliss".to_string()]).unwrap())
 }
-const DECKS: [&str; 9] = ["bant", "black", "blue", "golgari", "green", "izzet", "orzhov", "red", "white"];
+const DECKS: [&str; 11] = ["bant", "black", "blue", "golgari", "green", "izzet", "orzhov", "red", "white", "white2", "blue2"];
 fn db60() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
     D.get_or_init(|| Db::load(".", &DECKS.map(String::from)).unwrap())
@@ -1015,7 +1015,7 @@ fn the_web_interface_plays_the_same_games() {
     use serde_json::Value;
     let ask = |q: &str| serde_json::from_str::<Value>(&crate::web::answer(q)).unwrap();
     let m = ask(r#"{"cmd": "meta"}"#);
-    assert_eq!(m["decks"].as_array().unwrap().len(), 9);
+    assert_eq!(m["decks"].as_array().unwrap().len(), 13);
     let r = ask(r#"{"cmd": "run", "decks": ["green", "red"], "seed": 1, "n": 20}"#);
     assert_eq!(r["wins"][0].as_u64().unwrap() + r["wins"][1].as_u64().unwrap() + r["open"].as_u64().unwrap(), 20);
     // the same deck as a list of cards gives the same games
@@ -1056,4 +1056,70 @@ fn mulligans() {
         // surplus lands go to the bottom first
         assert!(t.0.hand_shape(&q.hand).0 <= 3 || q.library[..down].iter().all(|&c| t.0.def(c).types & LAND != 0));
     }
+}
+
+/// Protection from a colour: no damage from it, no blocks by it, and no spells of a deck that has only that colour.
+#[test]
+fn protection_from_a_colour() {
+    let mut t = T::duel("white", "golgari");
+    let ace = t.put(0, "Fencing Ace", 1);
+    let green = t.put(1, "Channeler Initiate", 1);
+    let black = t.put(1, "Flesh-Eater Imp", 1);
+    let ward = t.put(0, "Pentarch Ward", 1);
+    let w = t.0.idx(ward).unwrap();
+    t.0.bf[w].attached = ace;
+    t.0.bf[w].chosen = 1 << 4; // green
+    t.0.refresh();
+    let i = t.0.idx(ace).unwrap();
+    let (g, b) = (t.0.view(t.0.idx(green).unwrap()), t.0.view(t.0.idx(black).unwrap()));
+    t.0.dmg_perm(i, 1, &g);
+    assert_eq!(t.0.bf[i].dmg, 0);
+    t.0.dmg_perm(i, 1, &b);
+    // infect: a -1/-1 counter
+    assert_eq!(t.0.bf[i].counters, -1);
+    assert!(t.0.targetable(i, 1), "a deck of two colours has other spells");
+    let mut t = T::duel("white", "green");
+    let ace = t.put(0, "Fencing Ace", 1);
+    let ward = t.put(0, "Pentarch Ward", 1);
+    let w = t.0.idx(ward).unwrap();
+    (t.0.bf[w].attached, t.0.bf[w].chosen) = (ace, t.0.pick_colour(0));
+    t.0.refresh();
+    assert_eq!(t.0.bf[w].chosen, 1 << 4);
+    assert!(!t.0.targetable(t.0.idx(ace).unwrap(), 1));
+}
+#[test]
+fn new_deck_cards() {
+    let mut t = T::duel("white2", "black");
+    // Darien: a Soldier for each damage
+    t.put(0, "Darien, King of Kjeldor", 1);
+    let v = t.0.view(0);
+    t.0.dmg_player(0, 3, &v, true);
+    t.0.settle();
+    assert_eq!(t.0.bf.iter().filter(|m| m.ctrl == 0 && t.0.def(m.card).token).count(), 3);
+}
+/// Cards from the maybeboards that no deck plays.
+#[test]
+fn pool_cards() {
+    let read = |f: &str| std::fs::read_to_string(format!("data/{f}.json")).unwrap();
+    let list = r#"{"cards": {"Frogify": 20, "Vampire Nighthawk": 10, "Garruk's Packleader": 10, "Wall of Frost": 20}}"#.to_string();
+    let db = Box::leak(Box::new(Db::parse(&read("oracle"), &read("cards"), &[("x".into(), list)]).unwrap()));
+    let mut t = T(Game::new(db, set(), &[0, 0], 7));
+    let imp = t.put(1, "Vampire Nighthawk", 1);
+    let f = t.put(0, "Frogify", 1);
+    let f = t.0.idx(f).unwrap();
+    t.0.bf[f].attached = imp;
+    t.0.refresh();
+    let m = t.at(imp);
+    assert_eq!((m.p, m.t, m.kw & (FLYING | DEATHTOUCH | LIFELINK)), (1, 1, 0));
+    // what Wall of Frost blocks stays tapped once
+    let mut t = T(Game::new(db, set(), &[0, 0], 7));
+    t.put(0, "Wall of Frost", 1);
+    let a = t.put(1, "Garruk's Packleader", 1);
+    t.0.active = 1;
+    t.0.combat(&[(a, 0)]);
+    assert_eq!(t.0.pl[0].life, 20);
+    t.0.begin_turn();
+    assert!(t.at(a).tapped);
+    t.0.begin_turn();
+    assert!(!t.at(a).tapped);
 }
