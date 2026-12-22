@@ -15,6 +15,7 @@
 - Maybeboard cards no deck plays: `data/pool.json` (they need `oracle.json` and `cards.json` entries).
 - The page: `tools/build_site.sh` after any change to `src/` or `data/`, then check it in a browser. New deck: also add it to
   `DECKS` in `src/web.rs` and to `docs/matrix.json`, and run `tools/images.py`.
+- After any change in `docs/` run `python3 tools/stamp.py`: every file is loaded with `?v=...`, or browsers mix cached old files with new ones.
 - Formats are tabs: `"format"` in the deck file (none: beginner), `FORMATS` in `app.js`, one key each in `matrix.json`. Slugs without hyphens (the URL).
 - The page shows originals and adjusted decks side by side: `beginner.all` in `matrix.json` is one matrix of all 15 beginner decks; `ADJUSTED` in `app.js` pairs them.
   `docs/table.js` keeps one element per card and matches it between frames by id, else by name: check new frames by stepping and by jumping.
