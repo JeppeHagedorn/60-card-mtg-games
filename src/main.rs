@@ -149,8 +149,9 @@ fn matrix(db: &'static Db, slugs: &[String], names: &[String], n: u64, seed: u64
         let hs: Vec<_> = (0..threads).map(|_| s.spawn(|| {
             let mut out = vec![];
             while let Some(&(a, b, i)) = jobs.get(next.fetch_add(1, Ordering::Relaxed) as usize) {
+                // each pair has its own shuffles: with the same ones a deck's lucky draws would count against every opponent
                 let first = i % 2 == 0;
-                let mut g = Game::new(db, set, &if first { [id[a], id[b]] } else { [id[b], id[a]] }, seed + i);
+                let mut g = Game::new(db, set, &if first { [id[a], id[b]] } else { [id[b], id[a]] }, seed + i + 1_000_000 * (a * k + b) as u64);
                 if mc > 0 { g.mc = Some(Mc { seats: 3, rollouts: mc, top: 4, rounds: 2 }) }
                 g.mulligans();
                 g.play();
