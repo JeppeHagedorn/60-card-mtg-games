@@ -47,7 +47,22 @@ Win % of the row deck, default pilot, 4,000 games per pair (±1.5 points):
 
 This measures how well each deck does with a simple pilot, not how strong it is in good hands.
 
-<!-- monte carlo results -->
+Both sides with Monte Carlo (`--mc 16`), 60 games per pair (±13 points per matchup, about ±4.5 on the mean):
+
+| | green | red | white | black | blue | golgari | orzhov | izzet | bant | mean |
+|---|---|---|---|---|---|---|---|---|---|---|
+| green | - | 42 | 33 | 27 | 57 | 33 | 50 | 60 | 73 | 47 |
+| red | 58 | - | 33 | 37 | 65 | 40 | 45 | 40 | 55 | 47 |
+| white | 67 | 67 | - | 53 | 80 | 62 | 65 | 57 | 80 | 66 |
+| black | 73 | 63 | 47 | - | 50 | 43 | 50 | 33 | 83 | 55 |
+| blue | 43 | 35 | 20 | 50 | - | 40 | 35 | 35 | 53 | 39 |
+| golgari | 67 | 60 | 38 | 57 | 60 | - | 63 | 43 | 72 | 58 |
+| orzhov | 50 | 55 | 35 | 50 | 65 | 37 | - | 40 | 70 | 50 |
+| izzet | 40 | 60 | 43 | 67 | 65 | 57 | 60 | - | 65 | 57 |
+| bant | 27 | 45 | 20 | 17 | 47 | 28 | 30 | 35 | - | 31 |
+
+Monte Carlo beats the default pilot in mirrors (150 games, ±8): green 62%, white 69%, blue 61%, izzet 58%, bant 55%.
+With it Golgari and Izzet gain about 12 points and White and Black lose 6-8, but White stays first and Bant last.
 
 ## How it works
 - `data/oracle.json`: card facts. `data/cards.json`: what each card does, as data; `note` says where that differs from the
