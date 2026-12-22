@@ -20,3 +20,6 @@
 - After a change that moves results, or for a new deck, run `duelsim hands` with all nine decks again (it writes `data/mulligans.json`),
   and check it with `run DECK,DECK --land-count 2` (the old rule in seat 2).
 - The engine comes from edh-pod-sim (commit 0cc0dd8) and has diverged; Lathliss stays as a regression test of the shared rules.
+- A person's seat (`src/human.rs`): `is_human` is false in every copy, so the pilots never ask. An effect with a new choice (a target, a card,
+  a mode) needs a `choose*` call next to the pilot's `pick_*`; until then the pilot picks for the person. After `halt` the game is
+  over and unlogged, but code still runs until it returns: it must not panic. Tests: `a_person_can_take_a_seat` (hints and random moves).

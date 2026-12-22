@@ -191,6 +191,14 @@ export class Table {
     }
     this.svg.innerHTML = o.join("");
   }
+  /** Planned blocks: a line from each creature to the attacker. */
+  link(pairs) {
+    this.svg.querySelectorAll(".plan").forEach(x => x.remove());
+    for (const [b, a] of pairs) {
+      const p = this.at?.get(b), q = this.at?.get(a); if (!p || !q) continue;
+      this.svg.insertAdjacentHTML("beforeend", `<path class="a plan" d="M${p.x},${p.y - this.z.h * .3}L${q.x},${q.y + this.z.h * .3}"/><circle class="a plan" cx="${q.x}" cy="${q.y + this.z.h * .3}" r="6"/>`);
+    }
+  }
   /** Shows a card being cast in the middle of the table. */
   cast(name, k, countered = false) {
     const z = this.z, p = this.opt.side.indexOf(k);

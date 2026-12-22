@@ -657,6 +657,7 @@ pub struct Rules {
 
 pub struct Card {
     pub name: String,
+    pub text: String,
     pub cost: Cost,
     pub mv: i32,
     pub types: u8,
@@ -814,7 +815,8 @@ impl Db {
                 for (i, c) in COLORS.iter().enumerate() { if o.colors.contains(*c) { colors |= 1 << i } }
                 db.add(name, cost, &o.ty, pt(&o.power), pt(&o.toughness), colors, text_keywords(&o.text),
                        r.unwrap_or_default(), false);
-                db.cards.last_mut().unwrap().loyalty = pt(&o.loyalty);
+                let c = db.cards.last_mut().unwrap();
+                (c.loyalty, c.text) = (pt(&o.loyalty), o.text.clone());
             }
         }
         for i in 0..db.cards.len() {
@@ -874,7 +876,7 @@ impl Db {
         if r.equip.is_some() { e += 1.0 }
         let engine = r.value.unwrap_or(e);
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), mv: cost.mv(), cost, types, subs, colors, p, t, loyalty: 0, kw, trig_mask, gy, back: 0, engine,
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv(), cost, types, subs, colors, p, t, loyalty: 0, kw, trig_mask, gy, back: 0, engine,
                                legendary: left.contains("Legendary"), token, r });
     }
 }

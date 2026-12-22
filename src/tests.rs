@@ -1149,3 +1149,67 @@ fn pool_cards() {
     t.0.begin_turn();
     assert!(!t.at(a).tapped);
 }
+
+/// Plays a whole game from the first deck's seat; `pick` answers each decision. Returns the last answer and the moves.
+#[cfg(test)]
+fn sit(decks: [&str; 2], seed: u64, mc: u32, mut pick: impl FnMut(&serde_json::Value) -> serde_json::Value) -> (serde_json::Value, Vec<serde_json::Value>) {
+    use serde_json::{json, Value};
+    let mut moves: Vec<Value> = vec![];
+    let mut before = json!([]);
+    loop {
+        let q = json!({"cmd": "play", "decks": decks, "seed": seed, "mc": mc, "moves": moves});
+        let r: Value = serde_json::from_str(&crate::web::answer(&q.to_string())).unwrap();
+        assert!(r["error"].is_null(), "{decks:?} {seed}: {}", r["error"]);
+        // what was shown stays as it was: the game goes on from there
+        let log = r["log"].as_array().unwrap();
+        let old: &Vec<Value> = before.as_array().unwrap();
+        assert!(log.len() >= old.len() && log[..old.len()] == old[..], "{decks:?} {seed}: the past changed at move {}", moves.len());
+        before = r["log"].clone();
+        // no card appears or disappears, whatever is being decided (one may be on the stack)
+        let f = &r["frames"].as_array().unwrap().last().unwrap()[1];
+        for p in 0..2 {
+            let q = &f["pl"][p];
+            let n = q["library"].as_u64().unwrap() as usize + ["hand", "gy", "exile"].iter().map(|z| q[*z].as_array().unwrap().len()).sum::<usize>()
+                + f["bf"].as_array().unwrap().iter().filter(|m| m["token"] == false && m["ctrl"] == p as u64).count();
+            assert!(n <= 61, "{n} cards");
+        }
+        if r["ask"].is_null() { return (r, moves) }
+        assert!(moves.len() < 3000, "{decks:?} {seed}: no end");
+        moves.push(pick(&r["ask"]));
+    }
+}
+
+#[test]
+fn a_person_can_take_a_seat() {
+    use serde_json::{json, Value};
+    let hint = |a: &Value| match a["ask"].as_str().unwrap() { "attack" => json!({"attack": a["hint"]}), "block" => json!({"block": a["hint"]}), _ => json!({"act": a["hint"]}) };
+    let decks = ["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant"];
+    for (i, d) in decks.iter().enumerate() {
+        // both on the play and on the draw
+        for seed in [i as u64 + 1, i as u64 + 2] {
+            let (r, _) = sit([d, decks[(i + 3) % 9]], seed, 0, hint);
+            assert!(!r["winner"].is_null() || r["turns"].as_u64().unwrap() >= 199);
+        }
+        // anything goes: whatever is offered must be possible
+        let mut rng = Rng(i as u64 + 77);
+        sit([d, decks[(i + 5) % 9]], i as u64 + 1, 0, |a| {
+            let list = |v: &Value| v.as_array().unwrap().clone();
+            match a["ask"].as_str().unwrap() {
+                "attack" => json!({"attack": list(&a["can"]).iter().filter(|_| rng.below(2) == 0).map(|c| json!([c, a["player"]])).collect::<Vec<_>>()}),
+                "block" => json!({"block": list(&a["attackers"]).iter().filter_map(|x| x[1].as_array().unwrap().first().map(|b| json!([b, x[0]]))).collect::<Vec<_>>()}),
+                _ => json!({"act": rng.below(list(&a["choices"]).len())}),
+            }
+        });
+    }
+}
+
+#[test]
+fn moves_already_thought_out_are_kept() {
+    use serde_json::{json, Value};
+    let hint = |a: &Value| match a["ask"].as_str().unwrap() { "attack" => json!({"attack": a["hint"]}), "block" => json!({"block": a["hint"]}), _ => json!({"act": a["hint"]}) };
+    let (r, moves) = sit(["red", "green"], 3, 4, hint);
+    // the same game without what was remembered on the way
+    crate::web::answer(r#"{"cmd": "play", "decks": ["blue", "green"], "seed": 1, "moves": []}"#);
+    let q = json!({"cmd": "play", "decks": ["red", "green"], "seed": 3, "mc": 4, "moves": moves});
+    assert_eq!(r, serde_json::from_str::<Value>(&crate::web::answer(&q.to_string())).unwrap());
+}

@@ -12,23 +12,25 @@
 <body>
 <header>
   <h1>Nine beginner decks, simulated</h1>
-  <p>Which 60-card deck beats which, according to an engine that plays whole games of Magic. It runs in your browser: watch a game at the table, compare the decks, or change one and try it.</p>
+  <p>Which 60-card deck beats which, according to an engine that plays whole games of Magic. It runs in your browser: play a deck yourself against it, watch a game, compare the decks, or change one and try it.</p>
 </header>
 <main>
   <section aria-labelledby="h-watch" id="watch">
     <h2 id="h-watch" class="vh">Watch a game</h2>
     <div id="boxes"></div>
     <div class="controls">
-      <button class="primary" id="load">Watch a game</button>
+      <button class="primary" id="sit">Take a seat</button>
+      <button id="load">Watch a game</button>
       <button id="random">Random decks</button>
       <label>Game number <input id="seed" type="number" min="1" max="999999" value="4"></label>
-      <label>Pilots <select id="wpilot"><option value="0">Fast</option><option value="16">Strong, slow to start</option></select></label>
+      <label>Computer <select id="wpilot"><option value="0">Fast</option><option value="16">Strong, slow to start</option></select></label>
       <span id="wstatus" role="status"></span>
     </div>
     <div id="replay" hidden>
       <div class="stage">
         <div id="board"><div id="table"></div><div id="end" hidden></div></div>
         <div class="logbox"><h3 id="turnname"></h3><ol id="log"></ol></div>
+        <div id="dock" role="region" aria-label="Your decision" hidden></div>
         <div class="player">
           <div class="keys">
             <button id="prevt" aria-label="Previous turn" title="Previous turn (Shift+←)">«</button><button id="prev" aria-label="Step back" title="Step back (←)">‹</button>
@@ -37,7 +39,7 @@
           </div>
           <input id="pos" type="range" min="0" value="0" aria-label="Position in the game">
           <label>Speed <select id="speed"><option value="1.8">Slow</option><option value="1" selected>Normal</option><option value=".45">Fast</option></select></label>
-          <label><input type="checkbox" id="open" checked> Both hands open</label>
+          <label><input type="checkbox" id="open" checked> Opponent's hand open</label>
           <button id="full">Full screen</button>
         </div>
       </div>

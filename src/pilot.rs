@@ -23,7 +23,7 @@ pub struct Mc {
 }
 
 /// A play must improve the score by this much.
-const EPS: f32 = 0.05;
+pub const EPS: f32 = 0.05;
 
 /// An attacker's power, weighed by how well it gets through.
 fn punch(p: i32, k: u32) -> f32 {
@@ -170,7 +170,7 @@ impl Game {
         if s > 0.0 { for x in &mut w { *x /= s } }
         w
     }
-    fn can_block(&self, b: &Perm, a_kw: u32) -> bool {
+    pub fn can_block(&self, b: &Perm, a_kw: u32) -> bool {
         self.ty(b) & CREATURE != 0 && !b.tapped && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0
             && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && a_kw >> PROT & self.colours(b) == 0
     }
@@ -357,12 +357,15 @@ impl Game {
         }
         best.map(|b| b.1)
     }
-    pub fn pick_removal_target(&self, to: &Sel, how: How, c: &Ctx) -> Option<usize> {
-        let w = self.weights(c.ctrl);
-        let (Sel::Target(f) | Sel::Defending(f)) = to else { return None };
+    pub fn removal_targets(&self, to: &Sel, how: How, c: &Ctx) -> Vec<usize> {
+        let (Sel::Target(f) | Sel::Defending(f)) = to else { return vec![] };
         (0..self.bf.len()).filter(|&i| self.targetable(i, c.ctrl) && self.fits(f, &self.view(i), c.ctrl, c.src.id)
                 && (!matches!(to, Sel::Defending(_)) || self.bf[i].ctrl == c.that)
-                && !(how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0))
+                && !(how == How::Destroy && self.bf[i].kw & INDESTRUCTIBLE != 0)).collect()
+    }
+    pub fn pick_removal_target(&self, to: &Sel, how: How, c: &Ctx) -> Option<usize> {
+        let w = self.weights(c.ctrl);
+        self.removal_targets(to, how, c).into_iter()
             .map(|i| (i, (w[self.bf[i].ctrl as usize] + 0.15) * self.perm_value(i)))
             .max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
     }
@@ -409,7 +412,7 @@ impl Game {
             Some(mc) if o.len() > 1 && self.phase == Phase::Main1 => {
                 let l: Vec<Option<CardId>> = o.iter().map(|f| self.from_card(p, *f)).collect();
                 let k = self.mc_best(p, o.len(), mc, move |g, k| g.land = l[k]);
-                if k != 0 { say!(self, "  [looks ahead: {} before {}]", self.show(p, Action::Land(o[k])), self.show(p, Action::Land(o[0]))) }
+                if k != 0 && self.human.is_none() { say!(self, "  [looks ahead: {} before {}]", self.show(p, Action::Land(o[k])), self.show(p, Action::Land(o[0]))) }
                 Some(o[k])
             }
             _ => o.first().copied(),
@@ -422,7 +425,7 @@ impl Game {
             .or_else(|| q.exile.iter().position(|e| e.card == c && e.until >= self.turn).map(From::Exile))
     }
     /// The different lands p can play, best first by a rule of thumb.
-    fn land_options(&self, p: u8) -> Vec<From> {
+    pub fn land_options(&self, p: u8) -> Vec<From> {
         let q = &self.pl[p as usize];
         if q.land_drops <= 0 { return vec![] }
         let mut opts: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
@@ -468,7 +471,9 @@ impl Game {
         opts.retain(|o| { let new = !kinds.contains(&o.1); if new { kinds.push(o.1) } new });
         opts.into_iter().map(|o| o.0).collect()
     }
-    fn actions(&self, p: u8, instant: bool) -> Vec<Action> {
+    pub fn actions(&self, p: u8, instant: bool) -> Vec<Action> {
+        // the pilots try only the best few targets
+        let some = if self.is_human(p) { usize::MAX } else { 4 };
         let q = &self.pl[p as usize];
         let mut out: Vec<Action> = vec![];
         let mut seen: Vec<CardId> = vec![];
@@ -512,7 +517,7 @@ impl Game {
             if let Some(on) = d.r.aura.as_ref().map(|a| &a.on).or(steal) {
                 let at: Vec<usize> = order.iter().copied().filter(|&i| self.aimable(p, i, on)).collect();
                 let good = |i: usize| d.r.untaps.as_ref().map_or(false, |u| self.bf[i].ctrl == p && (self.profit(p, i, u).is_some() || self.mills(i)));
-                let at: Vec<usize> = at.iter().copied().filter(|&i| good(i)).chain(at.iter().copied().take(4)).collect();
+                let at: Vec<usize> = at.iter().copied().filter(|&i| good(i)).chain(at.iter().copied().take(some)).collect();
                 for i in at {
                     let a = Action::Aim(f, self.bf[i].id);
                     if !out.contains(&a) && self.legal(p, a) { out.push(a) }
@@ -523,7 +528,7 @@ impl Game {
             if d.cost.x > 0 {
                 let m = self.max_x(p, c, f);
                 if m < 1 { continue }
-                xs = if d.types & CREATURE != 0 { vec![m] } else { (1..=m.min(8)).chain((m > 8).then_some(m)).collect() };
+                xs = if some > 4 { (1..=m).collect() } else if d.types & CREATURE != 0 { vec![m] } else { (1..=m.min(8)).chain((m > 8).then_some(m)).collect() };
             } else if d.r.chapters.len() > 1 {
                 xs = (1..=d.r.chapters.len() as i32).collect();
             }
@@ -560,7 +565,7 @@ impl Game {
             }
             best.sort_by(|a, b| b.0.total_cmp(&a.0));
             for m in self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.equip.is_some()) {
-                for (_, t) in best.iter().take(3) {
+                for (_, t) in best.iter().take(if some > 4 { some } else { 3 }) {
                     let a = Action::Equip(m.id, *t);
                     if self.legal(p, a) { out.push(a) }
                 }
@@ -573,7 +578,7 @@ impl Game {
     }
     /// Every action with its gain over passing, best first. The gain includes what the mana left over can still buy:
     /// one card at a time, the biggest would always go first and strand the rest.
-    fn ranked(&self, p: u8, acts: Vec<Action>) -> Vec<(f32, Action)> {
+    pub fn ranked(&self, p: u8, acts: Vec<Action>) -> Vec<(f32, Action)> {
         let w = self.weights(p);
         let base = self.score(p, &w);
         let tried: Vec<(f32, Action, Game)> = acts.into_iter().map(|a| {
@@ -626,6 +631,7 @@ impl Game {
     }
     pub fn main_phase(&mut self) {
         let p = self.active;
+        if self.is_human(p) { return self.human_main(p) }
         for _ in 0..80 {
             if self.over || !self.pl[p as usize].alive { return }
             // a land that returns another waits until that one's mana is spent
@@ -661,12 +667,13 @@ impl Game {
             self.frame();
         }
     }
-    fn returns_land(&self, c: CardId) -> bool {
+    pub fn returns_land(&self, c: CardId) -> bool {
         self.def(c).r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::BounceLand)))
     }
     /// At the end of a turn, everyone but its player may use instants they have the mana for.
     pub fn end_step_instants(&mut self) {
         for p in self.opps(self.active) {
+            if self.is_human(p) { self.human_end_step(p); continue }
             for _ in 0..5 {
                 if self.over || !self.pl[p as usize].alive || self.mana_available(p) == 0 { break }
                 let r = self.ranked(p, self.actions(p, true));
@@ -857,6 +864,13 @@ impl Game {
             g.combat_damage(blocks);
             g.score(p, &w)
         };
+        if self.is_human(p) {
+            return self.human_tricks(p, acts, |g, a| {
+                let v: Vec<f32> = a.iter().map(|&a| after(g, a)).collect();
+                let b = (0..a.len()).fold(0, |b, k| if v[k] > v[b] { k } else { b });
+                if v[b] > v[0] + 0.01 { b } else { 0 }
+            })
+        }
         for _ in 0..40 {
             let v = acts(self);
             if v.is_empty() || self.over { return }
@@ -907,6 +921,7 @@ impl Game {
     fn mc_best(&mut self, p: u8, n: usize, mc: Mc, start: impl Fn(&mut Game, usize)) -> usize {
         if n == 1 { return 0 }
         let seed = self.rng.next();
+        if let Some(k) = self.taped() { return k.min(n - 1) }
         let mut sum = vec![0.0f64; n];
         let mut live = vec![true; n];
         for r in 0..mc.rollouts {
@@ -927,6 +942,7 @@ impl Game {
         }
         // ties go to the default pilot's order
         let b = (0..n).filter(|&k| live[k]).fold(None, |b: Option<usize>, k| match b { Some(j) if sum[j] >= sum[k] => Some(j), _ => Some(k) });
+        self.record(b.unwrap());
         b.unwrap()
     }
     fn mc_main(&mut self, p: u8, r: &[(f32, Action)], mc: Mc) -> Action {
@@ -938,7 +954,7 @@ impl Game {
             if o[k] == Action::Pass { g.phase = if g.phase == Phase::Main1 { Phase::Combat } else { Phase::Main2 }; g.passed = g.phase == Phase::Main2; }
             else { g.act(p, o[k]) }
         });
-        if k != 0 { say!(self, "  [MC prefers {} over {}]", self.show(p, opts[k]), self.show(p, opts[0])) }
+        if k != 0 && self.human.is_none() { say!(self, "  [MC prefers {} over {}]", self.show(p, opts[k]), self.show(p, opts[0])) }
         opts[k]
     }
     fn mc_attack(&mut self, p: u8, mut r: Vec<(f32, Vec<(u32, u8)>)>, mc: Mc) -> Vec<(u32, u8)> {
@@ -950,7 +966,7 @@ impl Game {
             g.combats(Some(o[k].clone()));
             g.phase = Phase::Main2;
         });
-        if k != 0 { say!(self, "  [MC changes the attack]") }
+        if k != 0 && self.human.is_none() { say!(self, "  [MC changes the attack]") }
         r.swap_remove(k).1
     }
     fn show(&self, p: u8, a: Action) -> String {
@@ -1002,7 +1018,7 @@ impl Game {
     }
     /// The card to put on the bottom after a mulligan: a land beyond the third (the colour there is most of), or else
     /// the spell that is hardest to cast.
-    fn to_the_bottom(&self, hand: &[CardId]) -> usize {
+    pub fn to_the_bottom(&self, hand: &[CardId]) -> usize {
         let (lands, _) = self.hand_shape(hand);
         let same = |c: CardId| hand.iter().filter(|&&x| x == c).count();
         let is_land = |k: usize| self.def(hand[k]).types & LAND != 0;
@@ -1037,11 +1053,16 @@ impl Game {
     }
     /// `force`: exactly this many mulligans (to measure what a hand is worth).
     pub fn mulligan(&mut self, p: u8, force: Option<usize>) {
+        if self.over { return }
+        if self.is_human(p) { return self.human_mulligan(p) }
         for k in 0..4 {
             let down = k - (self.pl.len() > 2 && k > 0) as usize;
             let (hand, bottom, mut lib) = self.deal(p, down);
             let stop = match force { Some(n) => k == n, None => k == 3 || self.keeps(p, &hand, down) };
-            if self.log.is_some() {
+            if self.human.is_some() {
+                // a person does not hear what their opponent holds
+                say!(self, "{} {}", self.name(p), if stop { format!("keeps {} cards", 7 - down) } else { "mulligans".into() });
+            } else if self.log.is_some() {
                 let list = |v: &[CardId]| v.iter().map(|&c| self.def(c).name.clone()).collect::<Vec<_>>().join(", ");
                 let (shown, down) = (list(&hand), list(&bottom));
                 say!(self, "{} {}: {shown}{}", self.name(p), if stop { "keeps" } else { "mulligans" }, if down.is_empty() { String::new() } else { format!(" (bottom: {down})") });

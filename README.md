@@ -36,6 +36,11 @@ with the cards and decks inside: run it after changing the engine, a card or a d
 `docs/images.json` the Scryfall ids of the card images (`python3 tools/images.py` after adding a card; the images themselves load from Scryfall).
 `docs/table.js` is the card table on which a game plays out; its look and playback come from edh-pod-sim's page.
 
+**Take a seat**: you play the deck at the bottom, the engine the other one. You decide on mulligans, plays, targets, attacks,
+blocks, tricks after blocks, instants at the end of the other turn and counterspells; the engine taps your mana and handles some
+"may" triggers. `src/human.rs` holds no game: every request plays the game again from its number with your moves so far and stops
+at your next decision, which makes undo free. `docs/seat.js` shows the decision.
+
 Both decks are on the play equally often. The same seed always gives the same game.
 
 Add a deck: put the list in `data/lists/SLUG.txt`, run `python3 tools/import_deck.py SLUG --name "..."` (card facts from
@@ -120,7 +125,7 @@ With the default pilot and the original Black instead, Black averages 63; with `
 - `data/oracle.json`: card facts. `data/cards.json`: what each card does, as data; `note` says where that differs from the
   real card. Keywords and basic lands are read from the oracle text.
 - `src/db.rs` parses both (an unknown word is an error; its enums are the vocabulary), `src/game.rs` has the rules,
-  `src/combo.rs` the loops and how close a deck is to one, `src/web.rs` the web page's interface, `src/pilot.rs` the decisions.
+  `src/combo.rs` the loops and how close a deck is to one, `src/web.rs` the web page's interface, `src/human.rs` a person's seat, `src/pilot.rs` the decisions.
 - The pilot has no deck-specific code. It tries each legal play on a copy of the game and keeps the best score (board,
   mana, cards, life, minus the opponent's and the damage it is exposed to). Copies draw random cards, so it sees neither
   the library order nor the opponent's hand.

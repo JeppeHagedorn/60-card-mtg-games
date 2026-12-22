@@ -2,6 +2,8 @@
 //!   {"cmd": "meta"}                                                  decks and cards
 //!   {"cmd": "run", "decks": [DECK, DECK], "seed": 1, "n": 50, "mc": 0}      games, added up
 //!   {"cmd": "watch", "decks": [DECK, DECK], "seed": 1, "mc": 0}             one game with the table after every play
+//!   {"cmd": "play", "decks": [DECK, DECK], "seed": 1, "mc": 0, "moves": []}  the same with a person playing the first deck, up to
+//!                                                                           their next decision (see human.rs)
 //! DECK is the slug of a built-in deck or {"cards": {"Card Name": 4, ...}}. The first deck is on the play in odd seeds.
 use crate::db::*;
 use crate::game::*;
@@ -31,7 +33,7 @@ impl Game {
             let ty = self.ty(m);
             let kind = if ty & CREATURE != 0 { "creature" } else if ty & LAND != 0 { "land" } else if ty & PLANESWALKER != 0 { "planeswalker" } else { "other" };
             json!({"id": m.id, "name": d.name, "ctrl": m.ctrl, "kind": kind, "land": d.types & LAND != 0, "token": d.token, "p": m.p, "t": m.t, "dmg": m.dmg, "tapped": m.tapped,
-                "sick": m.sick, "counters": m.counters, "charge": m.charge, "on": m.attached, "attacking": m.attacking.is_some()})
+                "sick": m.sick, "counters": m.counters, "charge": m.charge, "on": m.attached, "attacking": m.attacking.is_some(), "walker": m.at_pw != 0})
         }).collect();
         let v = json!({"turn": self.turn, "active": self.active, "pl": pl, "bf": bf});
         self.frames.push((lines, v));
@@ -142,6 +144,43 @@ fn watch(q: &Value) -> Result<Value, String> {
     Ok(json!({"first": first, "winner": w, "turns": g.turn, "log": g.log, "frames": g.frames.iter().map(|(n, f)| json!([n, f])).collect::<Vec<_>>()}))
 }
 
+fn play(q: &Value) -> Result<Value, String> {
+    use crate::human::{Human, Move};
+    // the last game, and what the Monte Carlo pilot decided in it: valid for as long as the moves are the same
+    static LAST: Mutex<Option<(String, Vec<Value>, Vec<(usize, usize)>)>> = Mutex::new(None);
+    let (db, d) = load(q)?;
+    let mc = q["mc"].as_u64().unwrap_or(0) as u32;
+    let said: Vec<Value> = q["moves"].as_array().cloned().unwrap_or_default();
+    let moves = said.iter().map(Move::parse).collect::<Option<Vec<_>>>().ok_or("a move that can't be read")?;
+    let (mut g, first) = deal(db, d, q["seed"].as_u64().unwrap_or(1), mc);
+    let me = !first as u8;
+    if let Some(mc) = &mut g.mc { mc.seats = 1 << (1 - me) }
+    let key = format!("{}|{}|{mc}", q["decks"], q["seed"]);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let tape = match last.take() {
+        Some((k, old, tape)) if k == key => {
+            let same = old.iter().zip(&said).take_while(|(a, b)| a == b).count();
+            tape.into_iter().filter(|t| t.0 <= same).collect()
+        }
+        _ => vec![],
+    };
+    g.human = Some(Box::new(Human::new(me, moves, tape)));
+    g.log = Some(vec![]);
+    g.mulligans();
+    if !g.over { g.frame() }
+    g.play();
+    let mut h = g.human.take().ok_or("no seat")?;
+    let ask = h.ask.take();
+    if ask.is_none() {
+        g.frame();
+        (h.log, h.frames) = (g.log.take().unwrap_or_default(), std::mem::take(&mut g.frames));
+    }
+    *last = Some((key, said, h.tape));
+    let w = (0..2).find(|&p| ask.is_none() && g.over && g.pl[p].alive);
+    let turns = h.frames.last().map_or(0, |f| f.1["turn"].as_u64().unwrap_or(0));
+    Ok(json!({"first": first, "me": me, "ask": ask, "winner": w, "turns": turns, "log": h.log, "frames": h.frames}))
+}
+
 fn meta() -> Result<Value, String> {
     let parse = |s: &str| serde_json::from_str::<Value>(s).map_err(|e| e.to_string());
     let (oracle, rules) = (parse(ORACLE)?, parse(CARDS)?);
@@ -176,7 +215,8 @@ pub fn answer(q: &str) -> String {
         Some("meta") => meta(),
         Some("run") => run(&q),
         Some("watch") => watch(&q),
-        _ => Err("cmd: meta, run or watch".into()),
+        Some("play") => play(&q),
+        _ => Err("cmd: meta, run, watch or play".into()),
     });
     r.unwrap_or_else(|e| json!({"error": e})).to_string()
 }

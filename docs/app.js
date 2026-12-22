@@ -1,4 +1,5 @@
 import { Table, setImages, img, artist } from "./table.js";
+import { Seat } from "./seat.js";
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const pct = x => (100 * x).toFixed(0);
@@ -48,7 +49,10 @@ document.addEventListener("click", e => {
   const t = e.target.closest("[data-card]");
   if (e.target === $("#card")) $("#card").close();
   if (!t) return;
-  const n = t.dataset.card, c = meta.cards[n];
+  readCard(t.dataset.card);
+});
+function readCard(n) {
+  const c = meta.cards[n];
   tip.hidden = zoom.hidden = true; pause();
   $("#card").innerHTML = (img(n) ? `<img class="big" src="${img(n)}" alt="">` : "") + (c
     ? `<h3><span>${esc(n)}</span><span>${cost(c.cost)}</span></h3><p class="type">${esc(c.type)}${c.power != null ? ` · ${esc(c.power)}/${esc(c.toughness)}` : ""}${c.loyalty ? ` · loyalty ${esc(c.loyalty)}` : ""}</p>
@@ -56,12 +60,12 @@ document.addEventListener("click", e => {
        <p><a href="https://scryfall.com/search?q=${encodeURIComponent('!"' + n + '"')}" target="_blank" rel="noopener">See the card on Scryfall</a></p><form method="dialog"><button>Close</button></form>`
     : `<h3>${esc(n.replace(/ \d+\/\d+$/, ""))}</h3><p class="type">Token</p><form method="dialog"><button>Close</button></form>`);
   $("#card").showModal();
-});
+}
 
 // a card under the mouse is shown large
 const zoom = $("#zoom");
 document.addEventListener("pointermove", e => {
-  const t = e.pointerType !== "touch" && e.target.closest?.("[data-card]"), u = t && !t.closest("dialog") && img(t.dataset.card);
+  const t = e.pointerType !== "touch" && e.target.closest?.("[data-card], [data-zoom]"), u = t && !t.closest("dialog") && img(t.dataset.card || t.dataset.zoom);
   zoom.hidden = !u;
   if (!u) return;
   if (zoom.src !== u) zoom.src = u;
@@ -174,7 +178,7 @@ document.querySelector(".sides").addEventListener("click", e => {
 // charts are drawn at the size they are shown, so that their text stays readable
 const chartWidth = s => Math.max(280, $(s).clientWidth);
 let shown = null;
-addEventListener("resize", () => { if (shown) drawResults(...shown); if (game) drawLife(), mark(); });
+addEventListener("resize", () => { if (shown) drawResults(...shown); if (game && !game.q) drawLife(), mark(); });
 
 // ---- statistics
 let job = 0;
@@ -255,24 +259,72 @@ function cardTable(s, k, names) {
 let game = null, at = 0, playing = false, run_ = 0;
 const table = new Table($("#table"));
 const sleep = ms => new Promise(f => setTimeout(f, ms));
-async function watch() {
-  pause();
+/** What the page needs to show a game that the engine played. */
+function prepare(g, names, you) {
+  g.side = g.first ? [0, 1] : [1, 0]; // deck of each seat
+  g.names = you ? [`${names[0]} (you)`, names[1]] : names;
+  g.text = g.log.map(l => l.replace(/P[12] ([AB])\b/g, (_, x) => names[x === "A" ? 0 : 1]).replace(/([A-Z][a-z]+) \d+\/\d+(?= \d+\/\d+| \(| blocks| deals|$)/g, "$1"));
+  return g;
+}
+const link = you => history.replaceState(null, "", sides.some(s => s.cards) ? "#watch" : `#${sides[0].slug}-${sides[1].slug}-${$("#seed").value}${you ? "-play" : ""}`);
+function setTable(you) {
+  $("#replay").hidden = false; $("#wstatus").textContent = "";
+  $("#dock").hidden = !you; $("#replay").classList.toggle("seated", you);
+  $("#open").checked = table.open = !you;
+  table.clear();
+}
+
+// ---- a seat at the table: the engine plays the game again with your moves so far, up to your next decision
+const seat = new Seat(table, $("#dock"), { send: m => move([...game.moves, m]), undo: () => move(game.moves.slice(0, -1), true), read: readCard });
+async function sit() {
+  pause(); seat.close();
   const seed = Math.max(1, Math.floor(+$("#seed").value) || 1), names = [title(0), title(1)];
-  $("#seed").value = seed; $("#wstatus").textContent = "Shuffling…"; $("#load").disabled = true;
+  $("#seed").value = seed; $("#wstatus").textContent = "Shuffling…"; $("#sit").disabled = $("#load").disabled = true;
   try {
-    const g = await ask({ cmd: "watch", decks: request(), seed, mc: +$("#wpilot").value });
-    // deck of each seat
-    g.side = g.first ? [0, 1] : [1, 0];
-    g.names = names;
-    g.text = g.log.map(l => l.replace(/P[12] ([AB])\b/g, (_, x) => names[x === "A" ? 0 : 1]).replace(/([A-Z][a-z]+) \d+\/\d+(?= \d+\/\d+| \(| blocks| deals|$)/g, "$1"));
-    game = g; at = 0;
+    const q = { cmd: "play", decks: request(), seed, mc: +$("#wpilot").value }, g = prepare(await ask({ ...q, moves: [] }), names, true);
+    Object.assign(g, { q, plain: names, moves: [] });
+    game = g; at = 0; setTable(true); link(true);
     $("#pos").max = g.frames.length - 1;
-    $("#replay").hidden = false; $("#wstatus").textContent = "";
-    table.clear(); drawLife(); show(0, false);
-    history.replaceState(null, "", sides.some(s => s.cards) ? "#watch" : `#${sides[0].slug}-${sides[1].slug}-${seed}`);
+    show(0, false); $("#replay").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); play();
+  } catch (e) { $("#wstatus").textContent = e.message; }
+  $("#sit").disabled = $("#load").disabled = false;
+}
+$("#sit").onclick = () => sit();
+async function move(moves, undone = false) {
+  zoom.hidden = true;
+  const old = game, slow = setTimeout(() => { if (game === old) seat.close("<p>Your opponent is thinking…</p>"); }, 300);
+  try {
+    const g = prepare(await ask({ ...old.q, moves }), old.plain, true);
+    if (game !== old) return; // another game was started meanwhile
+    Object.assign(g, { q: old.q, plain: old.plain, moves, heard: undone ? 0 : old.log.length });
+    game = g; $("#pos").max = g.frames.length - 1;
+    // the last frame was only the pause for the decision
+    if (undone) { at = g.frames.length - 1; pause(); show(at, false); }
+    else { at = Math.max(0, old.frames.length - 2); play(); }
+  } catch (e) { if (game === old) { decide(); $("#dock").insertAdjacentHTML("afterbegin", `<p class="warn">${esc(e.message)}</p>`); } }
+  finally { clearTimeout(slow); }
+}
+/** The bar below the table: your decision, or the way to it. */
+function decide() {
+  if (!game?.q) return;
+  if (at < game.frames.length - 1) return seat.close(`<div class="q">${playing ? "" : "Looking back. "}</div><div class="row"><button id="tomove">${game.ask ? "To your move" : "To the end"}</button></div>`);
+  if (!game.ask) return seat.close(`<div class="q">The game is over.</div><div class="row"><button data-do="back">Undo</button></div>`);
+  seat.open(game.ask, game.frames[at][1], { me: game.me, them: game.plain[1], first: !game.moves.length });
+}
+$("#dock").addEventListener("click", e => { if (e.target.id === "tomove") jump(game.frames.length - 1); });
+
+async function watch() {
+  pause(); seat.close();
+  const seed = Math.max(1, Math.floor(+$("#seed").value) || 1), names = [title(0), title(1)];
+  $("#seed").value = seed; $("#wstatus").textContent = "Shuffling…"; $("#sit").disabled = $("#load").disabled = true;
+  try {
+    const g = prepare(await ask({ cmd: "watch", decks: request(), seed, mc: +$("#wpilot").value }), names);
+    game = g; at = 0; setTable(false); link(false);
+    $("#pos").max = g.frames.length - 1;
+    drawLife(); show(0, false);
     play();
   } catch (e) { $("#wstatus").textContent = e.message; }
-  $("#load").disabled = false;
+  $("#sit").disabled = $("#load").disabled = false;
 }
 $("#load").onclick = () => watch();
 $("#random").onclick = () => {
@@ -286,7 +338,7 @@ $("#seed").onkeydown = e => { if (e.key === "Enter") watch(); };
 function casts(i) {
   const out = [], f = game.frames[i - 1];
   let seat = f[1].active, by = null;
-  for (const l of game.log.slice(f[0], game.frames[i][0])) {
+  for (const l of game.log.slice(Math.max(f[0], game.heard || 0), game.frames[i][0])) {
     const t = l.match(/^== turn.* P(\d)/), o = l.match(/^\s*P(\d) \w+ (responds|at the end of the turn)/), c = l.match(/^\s*cast (.+)/);
     if (t) seat = t[1] - 1;
     if (o) by = { seat: o[1] - 1, reply: o[2] === "responds" };
@@ -300,25 +352,26 @@ function casts(i) {
 /** One step forward as it would look at a table; false if something else took over meanwhile. */
 async function forward() {
   const me = ++run_, speed = +$("#speed").value;
-  for (const c of calm.matches ? [] : casts(at + 1)) {
+  for (const c of calm.matches ? [] : casts(at + 1).filter(c => !game.q || c.k)) {
     table.cast(c.n, c.k, c.reply);
     await sleep(950 * speed);
     if (me !== run_) return false;
   }
   show(at + 1, true);
+  if (game.q && at === game.frames.length - 1) return me === run_;
   const [n, f] = game.frames[at], old = game.frames[at - 1], text = game.log.slice(old[0], n).join("\n");
   await sleep((f.bf.some(m => m.blocking != null) ? 1500 : f.bf.some(m => m.attacking) ? 1200 : f.turn !== old[1].turn ? 850 : /cast|activate/.test(text) ? 800 : 600) * speed);
   return me === run_;
 }
 async function play() {
   if (!game) return;
-  if (at >= game.frames.length - 1) show(0, false);
-  playing = true; $("#playbtn").textContent = "Pause";
-  if (!await (async () => { const me = ++run_; await sleep(700); return me === run_; })()) return;
+  if (at >= game.frames.length - 1 && !game.q) show(0, false);
+  playing = true; $("#playbtn").textContent = "Pause"; decide();
+  if (!await (async () => { const me = ++run_; await sleep(game.q ? 0 : 700); return me === run_; })()) return;
   while (playing && at < game.frames.length - 1) if (!await forward()) return;
   pause();
 }
-function pause() { playing = false; run_++; $("#playbtn").textContent = "Play"; }
+function pause() { const was = playing; playing = false; run_++; $("#playbtn").textContent = "Play"; if (was || !seat.ask) decide(); }
 const jump = i => { pause(); show(i, false); };
 $("#playbtn").onclick = () => playing ? (pause(), show(at, true)) : play();
 $("#pos").oninput = e => jump(+e.target.value);
@@ -333,8 +386,8 @@ document.addEventListener("fullscreenchange", () => { $("#full").textContent = d
 document.addEventListener("keydown", e => {
   if (!game || $("#card").open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input:not([type=range]), select, textarea")) return;
   const r = $("#board").getBoundingClientRect(); if (r.bottom < 80 || r.top > innerHeight - 80) return;
-  const b = e.key === " " && !e.target.closest("button, summary, a") ? "#playbtn" : e.key === "ArrowRight" ? (e.shiftKey ? "#nextt" : "#next") : e.key === "ArrowLeft" ? (e.shiftKey ? "#prevt" : "#prev") : null;
-  if (b) { e.preventDefault(); $(b).click(); }
+  const b = e.key === " " && !e.target.closest("button, summary, a") ? (seat.ask ? "#dock .primary" : "#playbtn") : e.key === "ArrowRight" ? (e.shiftKey ? "#nextt" : "#next") : e.key === "ArrowLeft" ? (e.shiftKey ? "#prevt" : "#prev") : null;
+  if (b && $(b)) { e.preventDefault(); $(b).click(); }
 });
 $("#table").onclick = e => {
   const z = e.target.closest("[data-zone]"); if (!z || z.dataset.zone === "lib") return;
@@ -353,18 +406,19 @@ function show(i, move) {
   let start = n; while (start > 0 && !game.text[start - 1].startsWith("==")) start--;
   $("#turnname").textContent = f.turn ? `Round ${Math.ceil(f.turn / 2)}, ${game.names[game.side[f.active]]}` : "Opening hands";
   const lines = game.text.slice(start, n).map((l, i) => [l, i + start]).filter(([l]) => !/^\s+hand:/.test(l));
-  $("#log").innerHTML = lines.map(([l, i]) => `<li class="${/^ {4}/.test(l) ? "sub2" : ""} ${i >= from ? "cur" : ""}">${esc(cap(l.replace(/^\*+/, "").trim()))}</li>`).join("") || `<li>${f.turn ? "The turn begins." : "Both players keep these hands."}</li>`;
+  $("#log").innerHTML = lines.map(([l, i]) => `<li class="${/^ {4}/.test(l) ? "sub2" : ""} ${i >= from ? "cur" : ""}">${esc(cap(l.replace(/^\*+/, "").trim()))}</li>`).join("") || `<li>${f.turn ? "The turn begins." : game.ask && !game.moves.length ? "The opening hand." : "Both players keep these hands."}</li>`;
   $("#log").scrollTop = 1e6;
   mark();
-  const over = at === game.frames.length - 1, k = game.winner == null ? null : game.side[game.winner];
+  if (!playing) decide();
+  const over = at === game.frames.length - 1 && !game.ask, k = game.winner == null ? null : game.side[game.winner];
   $("#end").hidden = !over;
-  if (over) $("#end").innerHTML = `<div><h3>${k == null ? "Nobody wins" : `${esc(game.names[k])} wins`}</h3><p>Round ${Math.ceil(game.turns / 2)}, ${f.pl.map((q, p) => `${esc(game.names[game.side[p]])} at ${q.life}`).join(", ")}</p><div class="controls"><button class="primary" id="again">Next game</button><button id="look">Look at the table</button></div></div>`;
+  if (over) $("#end").innerHTML = `<div><h3>${k == null ? "Nobody wins" : game.q && !k ? "You win" : `${esc(game.names[k])} wins`}</h3><p>Round ${Math.ceil(game.turns / 2)}, ${f.pl.map((q, p) => `${esc(game.names[game.side[p]])} at ${q.life}`).join(", ")}</p><div class="controls"><button class="primary" id="again">Next game</button><button id="look">Look at the table</button></div></div>`;
 }
 $("#end").onclick = e => {
   if (e.target.id === "look") $("#end").hidden = true;
-  if (e.target.id === "again") { $("#seed").value = +$("#seed").value + 1; watch(); }
+  if (e.target.id === "again") { $("#seed").value = +$("#seed").value + 1; game.q ? sit() : watch(); }
 };
-function mark() { const m = $("#marker"); if (m && game) { const x = lifeX(turnAt(at)); m.setAttribute("x1", x); m.setAttribute("x2", x); } }
+function mark() { const m = $("#marker"); if (m && game && !game.q) { const x = lifeX(turnAt(at)); m.setAttribute("x1", x); m.setAttribute("x2", x); } }
 let lifeX = () => 0;
 function drawLife() {
   // life at the end of each turn
@@ -394,8 +448,8 @@ try {
   const pool = document.createElement("datalist"); pool.id = "pool";
   pool.innerHTML = Object.keys(meta.cards).filter(n => meta.pool.includes(n) || meta.decks.some(d => d.cards[n])).sort().map(n => `<option value="${esc(n)}">`).join("");
   document.body.append(pool);
-  const h = location.hash.match(/^#(\w+)-(\w+)-(\d+)$/);
+  const h = location.hash.match(/^#(\w+)-(\w+)-(\d+)(-play)?$/);
   if (h && deck(h[1]) && deck(h[2])) { sides[0].slug = h[1]; sides[1].slug = h[2]; $("#seed").value = h[3]; }
   drawMatrix(); drawCompare(); drawSides();
-  if (h) await watch();
+  if (h) await (h[4] ? sit() : watch());
 } catch (e) { $("#matrix-sub").textContent = "The page could not start: " + e.message; }
