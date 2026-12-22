@@ -54,22 +54,22 @@ Win % of the row deck, default pilot, 4,000 games per pair (±1.5 points):
 
 This measures how well each deck does with a simple pilot, not how strong it is in good hands.
 
-Both sides with Monte Carlo (`--mc 16`), 60 games per pair (±13 points per matchup, about ±4.5 on the mean):
+Both sides with Monte Carlo (`--mc 16`), 300 games per pair (±6 points per matchup, about ±2.0 on the mean):
 
 | | green | red | white | black | blue | golgari | orzhov | izzet | bant | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 42 | 33 | 27 | 57 | 33 | 50 | 60 | 73 | 47 |
-| red | 58 | - | 33 | 37 | 65 | 40 | 45 | 40 | 55 | 47 |
-| white | 67 | 67 | - | 53 | 80 | 62 | 65 | 57 | 80 | 66 |
-| black | 73 | 63 | 47 | - | 50 | 43 | 50 | 33 | 83 | 55 |
-| blue | 43 | 35 | 20 | 50 | - | 40 | 35 | 35 | 53 | 39 |
-| golgari | 67 | 60 | 38 | 57 | 60 | - | 63 | 43 | 72 | 58 |
-| orzhov | 50 | 55 | 35 | 50 | 65 | 37 | - | 40 | 70 | 50 |
-| izzet | 40 | 60 | 43 | 67 | 65 | 57 | 60 | - | 65 | 57 |
-| bant | 27 | 45 | 20 | 17 | 47 | 28 | 30 | 35 | - | 31 |
+| green | - | 50 | 31 | 24 | 64 | 47 | 45 | 65 | 67 | 49 |
+| red | 50 | - | 33 | 49 | 62 | 60 | 46 | 48 | 61 | 51 |
+| white | 69 | 67 | - | 57 | 70 | 66 | 58 | 67 | 71 | 66 |
+| black | 76 | 51 | 43 | - | 58 | 53 | 50 | 47 | 83 | 58 |
+| blue | 36 | 38 | 30 | 42 | - | 39 | 39 | 47 | 59 | 41 |
+| golgari | 53 | 40 | 34 | 47 | 61 | - | 57 | 44 | 76 | 52 |
+| orzhov | 55 | 54 | 42 | 50 | 61 | 43 | - | 46 | 61 | 52 |
+| izzet | 35 | 52 | 33 | 53 | 53 | 56 | 54 | - | 75 | 51 |
+| bant | 33 | 39 | 29 | 17 | 41 | 24 | 39 | 25 | - | 31 |
 
-Monte Carlo beats the default pilot in mirrors (150 games, ±8): green 62%, white 69%, blue 61%, izzet 58%, bant 55%.
-With it Golgari and Izzet gain about 12 points and White and Black lose 6-8, but White stays first and Bant last.
+Monte Carlo beats the default pilot in mirrors (150 games, ±8, before the mulligan tables): green 62%, white 69%, blue 61%, izzet 58%, bant 55%.
+With it Golgari gains about 10 points and Izzet 6, White and Black lose 4-5, but White stays first and Bant last.
 
 ## How it works
 - Mulligans (London): each deck has a table of what keeping a hand is worth against another mulligan, by cards in hand, lands,
