@@ -36,6 +36,14 @@ impl Game {
         let v = json!({"turn": self.turn, "active": self.active, "pl": pl, "bf": bf});
         self.frames.push((lines, v));
     }
+    /// Notes in the last frame which attacker each blocker blocks.
+    pub fn frame_blocks(&mut self, blocks: &[(u32, u8, Vec<u32>)]) {
+        let Some((_, v)) = self.frames.last_mut() else { return };
+        for m in v["bf"].as_array_mut().into_iter().flatten() {
+            let id = m["id"].as_u64().unwrap_or(0) as u32;
+            if let Some((a, _, _)) = blocks.iter().find(|b| b.2.contains(&id)) { m["blocking"] = json!(a) }
+        }
+    }
 }
 
 fn settings() -> &'static Settings {

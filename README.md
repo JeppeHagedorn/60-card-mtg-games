@@ -32,7 +32,9 @@ cargo test --release
 ```
 The web page is in `docs/` (plain HTML and JavaScript). `tools/build_site.sh` compiles the engine for it, `docs/engine.wasm`,
 with the cards and decks inside: run it after changing the engine, a card or a deck. To look at it locally:
-`python3 -m http.server -d docs`. `docs/matrix.json` holds the results shown there.
+`python3 -m http.server -d docs`. `docs/matrix.json` holds the results shown there,
+`docs/images.json` the Scryfall ids of the card images (`python3 tools/images.py` after adding a card; the images themselves load from Scryfall).
+`docs/table.js` is the card table on which a game plays out; its look and playback come from edh-pod-sim's page.
 
 Both decks are on the play equally often. The same seed always gives the same game.
 
@@ -40,19 +42,19 @@ Add a deck: put the list in `data/lists/SLUG.txt`, run `python3 tools/import_dec
 Scryfall), then describe its new cards in `data/cards.json`. Sideboards are stored but not used.
 
 ## Results
-Win % of the row deck, default pilot, 4,000 games per pair (±1.5 points):
+Win % of the row deck, default pilot, 3,000 games per pair (±1.8 points):
 
 | | green | red | white | black | blue | golgari | orzhov | izzet | bant | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 57 | 32 | 31 | 62 | 56 | 55 | 65 | 63 | 53 |
-| red | 43 | - | 35 | 39 | 58 | 62 | 41 | 53 | 56 | 48 |
-| white | 68 | 65 | - | 59 | 77 | 76 | 63 | 76 | 75 | 70 |
-| black | 69 | 61 | 41 | - | 64 | 66 | 57 | 55 | 81 | 62 |
-| blue | 38 | 42 | 23 | 36 | - | 54 | 41 | 56 | 61 | 44 |
-| golgari | 44 | 38 | 24 | 34 | 46 | - | 43 | 42 | 73 | 43 |
-| orzhov | 45 | 59 | 37 | 43 | 59 | 57 | - | 53 | 62 | 52 |
-| izzet | 35 | 47 | 24 | 45 | 44 | 58 | 47 | - | 65 | 46 |
-| bant | 37 | 44 | 25 | 19 | 39 | 27 | 38 | 35 | - | 33 |
+| green | - | 57 | 34 | 31 | 62 | 56 | 54 | 68 | 63 | 53 |
+| red | 43 | - | 35 | 38 | 58 | 60 | 41 | 54 | 55 | 48 |
+| white | 66 | 65 | - | 60 | 78 | 75 | 62 | 77 | 73 | 70 |
+| black | 69 | 62 | 40 | - | 62 | 66 | 56 | 58 | 80 | 62 |
+| blue | 38 | 42 | 22 | 38 | - | 54 | 39 | 57 | 60 | 44 |
+| golgari | 44 | 40 | 25 | 34 | 46 | - | 41 | 44 | 72 | 43 |
+| orzhov | 46 | 59 | 38 | 44 | 61 | 59 | - | 55 | 61 | 53 |
+| izzet | 32 | 46 | 23 | 42 | 43 | 56 | 45 | - | 64 | 44 |
+| bant | 37 | 45 | 27 | 20 | 40 | 28 | 39 | 36 | - | 34 |
 
 This measures how well each deck does with a simple pilot, not how strong it is in good hands.
 
@@ -81,15 +83,15 @@ Default pilot, 3,000 games per pair (±1.8 points):
 
 | | green | red | white3 | black2 | blue2 | golgari | orzhov | izzet | bant2 | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 58 | 51 | 43 | 53 | 58 | 55 | 68 | 55 | 55 |
-| red | 42 | - | 49 | 41 | 54 | 62 | 41 | 56 | 51 | 50 |
-| white3 | 49 | 51 | - | 57 | 52 | 65 | 52 | 62 | 58 | 56 |
-| black2 | 57 | 59 | 43 | - | 47 | 64 | 38 | 55 | 67 | 54 |
-| blue2 | 47 | 46 | 48 | 53 | - | 60 | 48 | 63 | 62 | 53 |
-| golgari | 42 | 38 | 35 | 36 | 40 | - | 44 | 43 | 67 | 43 |
-| orzhov | 45 | 59 | 48 | 62 | 52 | 56 | - | 54 | 53 | 54 |
-| izzet | 32 | 44 | 38 | 45 | 37 | 57 | 46 | - | 59 | 45 |
-| bant2 | 45 | 49 | 42 | 33 | 38 | 33 | 47 | 41 | - | 41 |
+| green | - | 57 | 52 | 42 | 53 | 56 | 54 | 68 | 54 | 55 |
+| red | 43 | - | 49 | 39 | 51 | 60 | 41 | 54 | 48 | 48 |
+| white3 | 48 | 51 | - | 58 | 53 | 64 | 51 | 63 | 58 | 56 |
+| black2 | 58 | 61 | 42 | - | 47 | 65 | 36 | 55 | 66 | 54 |
+| blue2 | 47 | 49 | 47 | 53 | - | 61 | 49 | 64 | 62 | 54 |
+| golgari | 44 | 40 | 36 | 35 | 39 | - | 41 | 44 | 67 | 43 |
+| orzhov | 46 | 59 | 49 | 64 | 51 | 59 | - | 55 | 54 | 55 |
+| izzet | 32 | 46 | 37 | 45 | 36 | 56 | 45 | - | 59 | 44 |
+| bant2 | 46 | 52 | 42 | 34 | 38 | 33 | 46 | 41 | - | 41 |
 
 With the original Black instead, Black averages 63; with `white2`, White averages 58 (against the original Black).
 `data/pool.json` lists more cards from the maybeboards that are described and can be tried on the web page.

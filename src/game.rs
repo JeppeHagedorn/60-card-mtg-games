@@ -1989,6 +1989,7 @@ impl Game {
             }
         }
         self.settle();
+        if self.bf.iter().any(|m| m.attacking.is_some()) { self.frame() }
         if !self.over && self.pl[p as usize].alive {
             let mut blocks: Vec<(u32, u8, Vec<u32>)> =
                 self.bf.iter().filter_map(|m| m.attacking.filter(|&q| self.pl[q as usize].alive).map(|q| (m.id, q, vec![]))).collect();
@@ -2002,6 +2003,7 @@ impl Game {
                 if b.iter().any(|&k| self.idx(k).map_or(false, |k| self.def(self.bf[k].card).r.freezes)) { if let Some(i) = self.idx(*a) { self.bf[i].frozen = true } }
             }
             self.frame();
+            self.frame_blocks(&blocks);
             self.combat_tricks(p, &blocks);
             for q in self.opps(p) { if blocks.iter().any(|b| b.1 == q) { self.combat_tricks(q, &blocks) } }
             if self.over { return }

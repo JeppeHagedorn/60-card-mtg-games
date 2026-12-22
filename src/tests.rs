@@ -1039,6 +1039,11 @@ fn the_web_interface_plays_the_same_games() {
     for s in 1..=20 {
         let w = ask(&format!(r#"{{"cmd": "watch", "decks": ["green", "red"], "seed": {s}}}"#));
         assert!(w["frames"].as_array().unwrap().len() > 10);
+        // a blocker names an attacker of the same frame
+        for f in w["frames"].as_array().unwrap() {
+            let bf = f[1]["bf"].as_array().unwrap();
+            for m in bf.iter().filter(|m| !m["blocking"].is_null()) { assert!(bf.iter().any(|a| a["id"] == m["blocking"] && a["attacking"] == true)) }
+        }
         if w["winner"].as_u64() == Some(if w["first"] == true { 0 } else { 1 }) { won += 1 }
     }
     assert_eq!(won, r["wins"][0].as_u64().unwrap());

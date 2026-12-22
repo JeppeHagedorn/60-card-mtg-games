@@ -1,3 +1,4 @@
+import { Table, setImages, img, artist } from "./table.js";
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const pct = x => (100 * x).toFixed(0);
@@ -17,12 +18,17 @@ const ask = (q, k = 0) => new Promise((ok, no) => {
   workers[k].postMessage({ id, q });
 });
 
-let meta, tables, pilotTable = "strong";
+let meta, tables, pilotTable = "strong", deckTable = "original";
+const ADJUSTED = { white: "white3", black: "black2", blue: "blue2", bant: "bant2" };
+const FACE = { green: "Ghalta, Primal Hunger", red: "Chandra's Spitfire", white: "Knight-Captain of Eos", black: "Doom Whisperer", blue: "Jace, Unraveler of Secrets", golgari: "Vraska the Unseen", orzhov: "Liliana, Death's Majesty", izzet: "Haughty Djinn", bant: "Axebane Guardian", white2: "Darien, King of Kjeldor", white3: "Darien, King of Kjeldor", black2: "Doom Whisperer", blue2: "Cryptic Serpent", bant2: "Wall of Omens" };
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const options = slug => { const o = l => l.map(d => `<option value="${d.slug}" ${d.slug === slug ? "selected" : ""}>${esc(label(d)[0])}</option>`).join(""), old = d => !/\d$/.test(d.slug); return `<optgroup label="Original decks">${o(meta.decks.filter(old))}</optgroup><optgroup label="Adjusted decks">${o(meta.decks.filter(d => !old(d)))}</optgroup>`; };
 const sides = [{ slug: "white", cards: null }, { slug: "green", cards: null }];
 const deck = slug => meta.decks.find(d => d.slug === slug);
 const label = d => { const m = d.name.match(/^#\d+ ([^:]+): (.*)$/); return m ? [m[1], m[2]] : [cap(d.slug), d.name]; };
 const list = k => sides[k].cards ?? deck(sides[k].slug).cards;
-const title = k => label(deck(sides[k].slug))[0] + (sides[k].cards ? " (edited)" : "") + (sides[0].slug === sides[1].slug && !sides[0].cards && !sides[1].cards ? [" A", " B"][k] : "");
+const plain = slug => label(deck(slug))[0];
+const title = k => plain(sides[k].slug) + (sides[k].cards ? " (edited)" : "") + (sides[0].slug === sides[1].slug && !sides[0].cards && !sides[1].cards ? [" A", " B"][k] : "");
 const request = () => sides.map(s => s.cards ? { cards: s.cards } : s.slug);
 
 // ---- tooltip and card details
@@ -43,31 +49,55 @@ document.addEventListener("click", e => {
   if (e.target === $("#card")) $("#card").close();
   if (!t) return;
   const n = t.dataset.card, c = meta.cards[n];
-  tip.hidden = true;
-  $("#card").innerHTML = c
+  tip.hidden = zoom.hidden = true; pause();
+  $("#card").innerHTML = (img(n) ? `<img class="big" src="${img(n)}" alt="">` : "") + (c
     ? `<h3><span>${esc(n)}</span><span>${cost(c.cost)}</span></h3><p class="type">${esc(c.type)}${c.power != null ? ` · ${esc(c.power)}/${esc(c.toughness)}` : ""}${c.loyalty ? ` · loyalty ${esc(c.loyalty)}` : ""}</p>
        <p>${esc(c.text || "")}</p>${c.note ? `<p class="note"><strong>In this simulator:</strong> ${esc(c.note)}.</p>` : ""}
        <p><a href="https://scryfall.com/search?q=${encodeURIComponent('!"' + n + '"')}" target="_blank" rel="noopener">See the card on Scryfall</a></p><form method="dialog"><button>Close</button></form>`
-    : `<h3>${esc(n)}</h3><p class="type">Token</p><form method="dialog"><button>Close</button></form>`;
+    : `<h3>${esc(n.replace(/ \d+\/\d+$/, ""))}</h3><p class="type">Token</p><form method="dialog"><button>Close</button></form>`);
   $("#card").showModal();
 });
 
+// a card under the mouse is shown large
+const zoom = $("#zoom");
+document.addEventListener("pointermove", e => {
+  const t = e.pointerType !== "touch" && e.target.closest?.("[data-card]"), u = t && !t.closest("dialog") && img(t.dataset.card);
+  zoom.hidden = !u;
+  if (!u) return;
+  if (zoom.src !== u) zoom.src = u;
+  const w = 270, h = w * 1.394;
+  zoom.style.left = (e.clientX + 28 + w > innerWidth ? Math.max(8, e.clientX - w - 28) : e.clientX + 28) + "px";
+  zoom.style.top = Math.max(8, Math.min(e.clientY - h / 2, innerHeight - h - 8)) + "px";
+});
+function pileOf(names, heading) {
+  $("#card").innerHTML = `<h3>${esc(heading)}</h3>${names.length ? `<div class="pile">${names.map(n => `<img src="${img(n)}" alt="${esc(n)}" loading="lazy">`).join("")}</div>` : "<p>No cards.</p>"}<form method="dialog"><button>Close</button></form>`;
+  $("#card").classList.add("wide"); $("#card").showModal();
+}
+$("#card").onclose = () => $("#card").classList.remove("wide");
+
 // ---- matrix
 function drawMatrix() {
-  const t = tables[pilotTable], all = t.decks ?? tables.decks;
+  const adj = deckTable === "adjusted";
+  const has = { strong: !adj || tables.strongAdjusted, fast: true };
+  const use = has[pilotTable] ? pilotTable : "fast";
+  const t = use === "fast" ? tables.all : adj ? tables.strongAdjusted : tables.strong;
+  const all = tables.decks.map(d => adj && ADJUSTED[d] || d);
   const mean = a => { const o = all.filter(b => b !== a); return o.reduce((s, b) => s + t.win[a][b][0], 0) / o.length; };
   const order = [...all].sort((a, b) => mean(b) - mean(a));
-  const short = s => label(deck(s))[0].replace(/,.*/, "");
-  $("#matrix-sub").textContent = t.note;
+  const short = s => plain(s).replace(/,.*/, "") + (adj && /\d$/.test(s) ? "*" : "");
+  $("#matrix-sub").textContent = t.note + (adj ? " * adjusted deck." : "") + " 50 would be even. Click a cell to try that matchup.";
   $("#matrix").innerHTML = `<thead><tr><th><span>Win % of the row deck</span></th>${order.map(b => `<th scope="col">${short(b)}</th>`).join("")}<th scope="col">Average</th></tr></thead><tbody>` +
     order.map(a => `<tr><th scope="row">${short(a)}</th>` + order.map(b => {
       if (a === b) return `<td class="self">–</td>`;
       const [w, n] = t.win[a][b], x = Math.min(1, Math.abs(w - 50) / 35) * 62;
       return `<td><button style="--c:color-mix(in oklab, var(${w >= 50 ? "--a" : "--bad"}) ${x.toFixed(0)}%, var(--mid))" data-a="${a}" data-b="${b}" data-tip="${short(a)} wins ${w.toFixed(1)}% against ${short(b)} (±${(196 * Math.sqrt(w / 100 * (1 - w / 100) / n)).toFixed(1)}, ${n} games). Click to try it.">${w.toFixed(0)}</button></td>`;
     }).join("") + `<td class="mean">${mean(a).toFixed(0)}</td></tr>`).join("") + "</tbody>";
-  $("#pilot-seg").innerHTML = [["strong", "Strong pilot"], ["fast", "Fast pilot"], ["adjusted", "Adjusted decks"]].filter(x => tables[x[0]]).map(([k, l]) => `<button data-t="${k}" aria-pressed="${k === pilotTable}">${l}</button>`).join("");
+  const seg = (l, now) => l.map(([k, n, ok]) => `<button data-t="${k}" aria-pressed="${k === now}" ${ok === false ? "disabled" : ""}>${n}</button>`).join("");
+  $("#deck-seg").innerHTML = seg([["original", "Original decks"], ["adjusted", "Adjusted decks"]], deckTable);
+  $("#pilot-seg").innerHTML = seg([["strong", "Strong pilot", !!has.strong], ["fast", "Fast pilot"]], use);
 }
 $("#pilot-seg").onclick = e => { const t = e.target.dataset.t; if (t) { pilotTable = t; drawMatrix(); } };
+$("#deck-seg").onclick = e => { const t = e.target.dataset.t; if (t) { deckTable = t; drawMatrix(); } };
 $("#matrix").onclick = e => {
   const b = e.target.closest("button[data-a]");
   if (!b) return;
@@ -75,14 +105,44 @@ $("#matrix").onclick = e => {
   drawSides(); $("#play").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); run();
 };
 
+// ---- original against adjusted
+function drawCompare() {
+  const W = tables.all.win, mean = (a, field) => { const o = field.filter(b => b !== a && b.replace(/\d$/, "") !== a.replace(/\d$/, "")); return o.reduce((s, b) => s + W[a][b][0], 0) / o.length; };
+  const old = tables.decks, fair = old.map(d => ADJUSTED[d] || d);
+  const bar = (a, b) => `<div class="dumb" data-tip="Original ${a.toFixed(1)}%, adjusted ${b.toFixed(1)}%"><i class="mid"></i><i class="span" style="left:${Math.min(a, b)}%;width:${Math.abs(a - b)}%"></i><i class="dot" style="left:${a}%"></i><i class="dot now" style="left:${b}%"></i></div>`;
+  $("#compare").innerHTML = `<div class="key2"><span><i class="dot"></i>Original</span><span><i class="dot now"></i>Adjusted</span><span>Line in the middle: 50%</span></div>` + Object.entries(ADJUSTED).map(([a, b]) => {
+    const x = deck(a).cards, y = deck(b).cards, diff = [...new Set([...Object.keys(x), ...Object.keys(y)])].map(n => [n, (y[n] || 0) - (x[n] || 0)]).filter(d => d[1]);
+    const chips = up => diff.filter(d => d[1] > 0 === up).map(([n, d]) => `<li><span>${up ? "+" : "−"}${Math.abs(d)}</span>${name(n)}</li>`).join("");
+    const row = (t, f) => { const p = mean(a, f), q = mean(b, f); return `<div class="cmp"><span>${t}</span>${bar(p, q)}<b>${p.toFixed(0)} → ${q.toFixed(0)}</b></div>`; };
+    return `<article class="panel"><h3>${esc(plain(a))}</h3>${row("Against the original decks", old)}${row("Against the adjusted decks", fair)}
+      <details><summary>${diff.filter(d => d[1] > 0).reduce((s, d) => s + d[1], 0)} cards changed</summary><div class="diff"><ul>${chips(false)}</ul><ul>${chips(true)}</ul></div></details>
+      <div class="controls"><button data-a="${b}" data-b="${a}">Watch them play each other</button><span>Adjusted wins ${W[b][a][0].toFixed(0)}% of those</span></div></article>`;
+  }).join("");
+}
+$("#compare").onclick = e => {
+  const d = e.target.dataset; if (!d.a) return;
+  sides[0] = { slug: d.a, cards: null }; sides[1] = { slug: d.b, cards: null };
+  drawSides(); toTable(); watch();
+};
+const toTable = () => $("#boxes").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" });
+
 // ---- decks
 const isLand = n => /Land/.test(meta.cards[n].type);
+function drawBoxes() {
+  const w = !sides.some(s => s.cards) && sides[0].slug !== sides[1].slug && tables.all.win[sides[0].slug]?.[sides[1].slug]?.[0];
+  $("#boxes").innerHTML = sides.map((s, k) => `<div class="box ${k ? "b" : "a"}" style="background-image:url('${img(FACE[s.slug], "art_crop")}')"><div>
+    <select aria-label="${k ? "Deck at the top" : "Deck at the bottom"}" data-k="${k}">${options(s.slug)}</select>
+    <span>${esc(cap(label(deck(s.slug))[1]))}${s.cards ? " (edited)" : ""}</span>${w ? `<b>${(k ? 100 - w : w).toFixed(0)}%<small> of games won</small></b>` : ""}</div></div>`).join("");
+  $("#credit").textContent = `Art above: ${sides.map(s => `${FACE[s.slug]} by ${artist(FACE[s.slug])}`).join("; ")}.`;
+}
+$("#boxes").onchange = e => { sides[+e.target.dataset.k] = { slug: e.target.value, cards: null }; drawSides(opened()); };
 function drawSides(open = [false, false]) {
+  drawBoxes();
   document.querySelectorAll(".side").forEach((el, k) => {
     const s = sides[k], base = deck(s.slug), cards = list(k), total = Object.values(cards).reduce((a, b) => a + b, 0);
     const names = [...new Set([...Object.keys(base.cards), ...Object.keys(cards)])].sort((a, b) => isLand(a) - isLand(b) || a.localeCompare(b));
     const many = Object.entries(cards).filter(([n, c]) => c > 4 && !/Basic/.test(meta.cards[n].type)).map(x => x[0]);
-    el.innerHTML = `<select aria-label="Deck ${k + 1}">${meta.decks.map(d => `<option value="${d.slug}" ${d.slug === s.slug ? "selected" : ""}>${esc(label(d)[0])}</option>`).join("")}</select>
+    el.innerHTML = `<select aria-label="Deck ${k + 1}">${options(s.slug)}</select>
       <p class="plan">${esc(cap(label(base)[1]))}</p>
       <details ${open[k] ? "open" : ""}><summary>${s.cards ? "Edited list" : "Card list"}, ${total} cards</summary>
       <ul class="list">${names.map(n => `<li class="${(cards[n] || 0) !== (base.cards[n] || 0) ? "changed" : ""}"><button class="pm" data-d="-1" data-n="${esc(n)}" aria-label="One less ${esc(n)}">−</button><span class="n">${cards[n] || 0}</span><button class="pm" data-d="1" data-n="${esc(n)}" aria-label="One more ${esc(n)}">+</button>${name(n)}<span class="cost">${cost(meta.cards[n].cost)}</span></li>`).join("")}</ul>
@@ -114,7 +174,7 @@ document.querySelector(".sides").addEventListener("click", e => {
 // charts are drawn at the size they are shown, so that their text stays readable
 const chartWidth = s => Math.max(280, $(s).clientWidth);
 let shown = null;
-addEventListener("resize", () => { if (shown) drawResults(...shown); if (game) { drawLife(); show(at); } });
+addEventListener("resize", () => { if (shown) drawResults(...shown); if (game) drawLife(), mark(); });
 
 // ---- statistics
 let job = 0;
@@ -191,65 +251,120 @@ function cardTable(s, k, names) {
     }).join("")}</tbody></table></div>`;
 }
 
-// ---- replay
-let game = null, at = 0;
+// ---- a game at the table
+let game = null, at = 0, playing = false, run_ = 0;
+const table = new Table($("#table"));
+const sleep = ms => new Promise(f => setTimeout(f, ms));
 async function watch() {
+  pause();
   const seed = Math.max(1, Math.floor(+$("#seed").value) || 1), names = [title(0), title(1)];
-  $("#seed").value = seed; $("#wstatus").textContent = "Playing…";
+  $("#seed").value = seed; $("#wstatus").textContent = "Shuffling…"; $("#load").disabled = true;
   try {
-    const g = await ask({ cmd: "watch", decks: request(), seed, mc: 0 });
+    const g = await ask({ cmd: "watch", decks: request(), seed, mc: +$("#wpilot").value });
     // deck of each seat
     g.side = g.first ? [0, 1] : [1, 0];
     g.names = names;
-    g.text = g.log.map(l => l.replace(/P[12] ([AB])\b/g, (_, x) => names[x === "A" ? 0 : 1]));
+    g.text = g.log.map(l => l.replace(/P[12] ([AB])\b/g, (_, x) => names[x === "A" ? 0 : 1]).replace(/([A-Z][a-z]+) \d+\/\d+(?= \d+\/\d+| \(| blocks| deals|$)/g, "$1"));
     game = g; at = 0;
     $("#pos").max = g.frames.length - 1;
-    $("#replay").hidden = false;
-    $("#wstatus").textContent = `${names[0]} against ${names[1]}: ${g.winner == null ? "nobody" : names[g.side[g.winner]]} wins in round ${Math.ceil(g.turns / 2)}`;
-    drawLife(); show(0);
+    $("#replay").hidden = false; $("#wstatus").textContent = "";
+    table.clear(); drawLife(); show(0, false);
     history.replaceState(null, "", sides.some(s => s.cards) ? "#watch" : `#${sides[0].slug}-${sides[1].slug}-${seed}`);
+    play();
   } catch (e) { $("#wstatus").textContent = e.message; }
+  $("#load").disabled = false;
 }
-$("#load").onclick = watch;
-$("#random").onclick = () => { $("#seed").value = 1 + Math.floor(Math.random() * 99999); watch(); };
+$("#load").onclick = () => watch();
+$("#random").onclick = () => {
+  const d = meta.decks.map(d => d.slug).sort(() => Math.random() - .5);
+  sides[0] = { slug: d[0], cards: null }; sides[1] = { slug: d.find(x => x.replace(/\d$/, "") !== d[0].replace(/\d$/, "")), cards: null };
+  $("#seed").value = 1 + Math.floor(Math.random() * 99999); drawSides(opened()); watch();
+};
 $("#seed").onkeydown = e => { if (e.key === "Enter") watch(); };
-$("#pos").oninput = e => show(+e.target.value);
-$("#next").onclick = () => show(at + 1);
-$("#prev").onclick = () => show(at - 1);
-const turnAt = i => game.frames[i][1].turn;
-$("#nextt").onclick = () => { let i = at; while (i < game.frames.length - 1 && turnAt(i) === turnAt(at)) i++; show(i); };
-$("#prevt").onclick = () => { let i = at; while (i > 0 && turnAt(i) === turnAt(at)) i--; while (i > 0 && turnAt(i - 1) === turnAt(i)) i--; show(i); };
 
-function show(i) {
+/** The spells cast between two frames: name, deck, and whether it answers another spell. */
+function casts(i) {
+  const out = [], f = game.frames[i - 1];
+  let seat = f[1].active, by = null;
+  for (const l of game.log.slice(f[0], game.frames[i][0])) {
+    const t = l.match(/^== turn.* P(\d)/), o = l.match(/^\s*P(\d) \w+ (responds|at the end of the turn)/), c = l.match(/^\s*cast (.+)/);
+    if (t) seat = t[1] - 1;
+    if (o) by = { seat: o[1] - 1, reply: o[2] === "responds" };
+    if (!c) continue;
+    const n = Object.keys(meta.cards).filter(n => c[1].startsWith(n)).sort((a, b) => b.length - a.length)[0];
+    if (n) out.push({ n, k: game.side[by ? by.seat : seat], reply: !!by?.reply });
+    by = null;
+  }
+  return out;
+}
+/** One step forward as it would look at a table; false if something else took over meanwhile. */
+async function forward() {
+  const me = ++run_, speed = +$("#speed").value;
+  for (const c of calm.matches ? [] : casts(at + 1)) {
+    table.cast(c.n, c.k, c.reply);
+    await sleep(950 * speed);
+    if (me !== run_) return false;
+  }
+  show(at + 1, true);
+  const [n, f] = game.frames[at], old = game.frames[at - 1], text = game.log.slice(old[0], n).join("\n");
+  await sleep((f.bf.some(m => m.blocking != null) ? 1500 : f.bf.some(m => m.attacking) ? 1200 : f.turn !== old[1].turn ? 850 : /cast|activate/.test(text) ? 800 : 600) * speed);
+  return me === run_;
+}
+async function play() {
+  if (!game) return;
+  if (at >= game.frames.length - 1) show(0, false);
+  playing = true; $("#playbtn").textContent = "Pause";
+  if (!await (async () => { const me = ++run_; await sleep(700); return me === run_; })()) return;
+  while (playing && at < game.frames.length - 1) if (!await forward()) return;
+  pause();
+}
+function pause() { playing = false; run_++; $("#playbtn").textContent = "Play"; }
+const jump = i => { pause(); show(i, false); };
+$("#playbtn").onclick = () => playing ? (pause(), show(at, true)) : play();
+$("#pos").oninput = e => jump(+e.target.value);
+$("#next").onclick = () => { if (playing) pause(); if (at < game.frames.length - 1) forward(); };
+$("#prev").onclick = () => jump(at - 1);
+const turnAt = i => game.frames[i][1].turn;
+$("#nextt").onclick = () => { let i = at; while (i < game.frames.length - 1 && turnAt(i) === turnAt(at)) i++; jump(i); };
+$("#prevt").onclick = () => { let i = at; while (i > 0 && turnAt(i) === turnAt(at)) i--; while (i > 0 && turnAt(i - 1) === turnAt(i)) i--; jump(i); };
+$("#open").onchange = e => { table.open = e.target.checked; if (game) show(at, true); };
+$("#full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : $("#replay").requestFullscreen?.();
+document.addEventListener("fullscreenchange", () => { $("#full").textContent = document.fullscreenElement ? "Leave full screen" : "Full screen"; });
+document.addEventListener("keydown", e => {
+  if (!game || $("#card").open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input:not([type=range]), select, textarea")) return;
+  const r = $("#board").getBoundingClientRect(); if (r.bottom < 80 || r.top > innerHeight - 80) return;
+  const b = e.key === " " && !e.target.closest("button, summary, a") ? "#playbtn" : e.key === "ArrowRight" ? (e.shiftKey ? "#nextt" : "#next") : e.key === "ArrowLeft" ? (e.shiftKey ? "#prevt" : "#prev") : null;
+  if (b) { e.preventDefault(); $(b).click(); }
+});
+$("#table").onclick = e => {
+  const z = e.target.closest("[data-zone]"); if (!z || z.dataset.zone === "lib") return;
+  pause(); const p = +z.dataset.p, q = game.frames[at][1].pl[p];
+  pileOf([...(z.dataset.zone === "gy" ? q.gy : q.exile)].reverse(), `${game.names[game.side[p]]}: ${z.dataset.zone === "gy" ? "graveyard" : "exile"}`);
+};
+
+function show(i, move) {
   at = Math.max(0, Math.min(game.frames.length - 1, i));
   $("#pos").value = at;
   $("#prev").disabled = $("#prevt").disabled = at === 0;
   $("#next").disabled = $("#nextt").disabled = at === game.frames.length - 1;
-  const [n, f] = game.frames[at], before = at ? new Set(game.frames[at - 1][1].bf.map(m => m.id)) : new Set();
-  const byId = new Map(f.bf.map(m => [m.id, m]));
-  const seats = game.side[0] === 0 ? [0, 1] : [1, 0]; // deck A on top
-  $("#board").innerHTML = seats.map(p => {
-    const q = f.pl[p], k = game.side[p], mine = f.bf.filter(m => m.ctrl === p);
-    const tile = (m, count = 1) => {
-      const on = byId.get(m.on), extra = [m.kind === "creature" ? `<b>${m.p}/${m.t}</b>` : m.kind === "planeswalker" ? `<b>${m.charge}</b>` : "",
-        m.counters && m.kind === "creature" ? `<small>${m.counters > 0 ? "+" : ""}${m.counters} counters</small>` : "", m.dmg ? `<small>${m.dmg} damage</small>` : "", on ? `<small>on ${esc(on.name)}</small>` : "", m.kind === "other" && m.charge ? `<small>${m.charge} counters</small>` : ""].join("");
-      return `<button class="tile ${m.tapped ? "tapped" : ""} ${m.attacking ? "attacking" : ""} ${at && !before.has(m.id) ? "new" : ""}" data-card="${esc(m.token ? m.name.replace(/ \d+\/\d+$/, "") : m.name)}" ${m.tapped ? 'data-tip="Tapped"' : ""}>${count > 1 ? `<b>${count}×</b>` : ""}${esc(m.token ? m.name.replace(/ \d+\/\d+$/, " token") : m.name)}${extra}</button>`;
-    };
-    const lands = {};
-    for (const m of mine.filter(m => m.kind === "land")) (lands[m.name + m.tapped] ??= []).push(m);
-    return `<div class="half ${k ? "b" : "a"}"><div class="who"><b>${esc(game.names[k])}</b><span class="hp">${q.life}</span><span>life</span>${q.poison ? `<span>${q.poison} poison</span>` : ""}<span>${q.library.toLocaleString()} in library</span><span data-tip="${esc(q.gy.join(", ") || "Empty")}">${q.gy.length} in graveyard</span>${q.exile.length ? `<span data-tip="${esc(q.exile.join(", "))}">${q.exile.length} exiled</span>` : ""}${f.active === p && f.turn ? `<span class="now">their turn</span>` : ""}</div>
-      <div class="row">${mine.filter(m => m.kind === "creature").map(m => tile(m)).join("")}</div>
-      <div class="row">${mine.filter(m => m.kind === "other" || m.kind === "planeswalker").map(m => tile(m)).join("")}${Object.values(lands).map(l => tile(l.some(m => !before.has(m.id)) && at ? l.find(m => !before.has(m.id)) : l[0], l.length)).join("")}</div>
-      <div class="hand">Hand: ${q.hand.map(name).join(" ") || "empty"}</div></div>`;
-  }).join("");
+  const [n, f] = game.frames[at];
+  table.draw(f, { side: game.side, names: game.names }, !move || calm.matches);
   const from = at ? game.frames[at - 1][0] : 0;
   let start = n; while (start > 0 && !game.text[start - 1].startsWith("==")) start--;
   $("#turnname").textContent = f.turn ? `Round ${Math.ceil(f.turn / 2)}, ${game.names[game.side[f.active]]}` : "Opening hands";
   const lines = game.text.slice(start, n).map((l, i) => [l, i + start]).filter(([l]) => !/^\s+hand:/.test(l));
   $("#log").innerHTML = lines.map(([l, i]) => `<li class="${/^ {4}/.test(l) ? "sub2" : ""} ${i >= from ? "cur" : ""}">${esc(cap(l.replace(/^\*+/, "").trim()))}</li>`).join("") || `<li>${f.turn ? "The turn begins." : "Both players keep these hands."}</li>`;
   $("#log").scrollTop = 1e6;
-  const m = $("#marker"); if (m) { const x = lifeX(f.turn); m.setAttribute("x1", x); m.setAttribute("x2", x); }
+  mark();
+  const over = at === game.frames.length - 1, k = game.winner == null ? null : game.side[game.winner];
+  $("#end").hidden = !over;
+  if (over) $("#end").innerHTML = `<div><h3>${k == null ? "Nobody wins" : `${esc(game.names[k])} wins`}</h3><p>Round ${Math.ceil(game.turns / 2)}, ${f.pl.map((q, p) => `${esc(game.names[game.side[p]])} at ${q.life}`).join(", ")}</p><div class="controls"><button class="primary" id="again">Next game</button><button id="look">Look at the table</button></div></div>`;
 }
+$("#end").onclick = e => {
+  if (e.target.id === "look") $("#end").hidden = true;
+  if (e.target.id === "again") { $("#seed").value = +$("#seed").value + 1; watch(); }
+};
+function mark() { const m = $("#marker"); if (m && game) { const x = lifeX(turnAt(at)); m.setAttribute("x1", x); m.setAttribute("x2", x); } }
 let lifeX = () => 0;
 function drawLife() {
   // life at the end of each turn
@@ -269,16 +384,18 @@ function drawLife() {
     ${turns.map(t => `<rect data-turn="${t}" x="${lifeX(t) - (W - 130) / end / 2}" y="0" width="${(W - 130) / end}" height="150" fill="transparent" style="cursor:pointer" data-tip="${t ? `Round ${Math.ceil(t / 2)}: ` : "Start: "}${[0, 1].map(k => `${esc(game.names[k])} ${last[t].pl[game.side.indexOf(k)].life}`).join(", ")}"/>`).join("")}
     <text x="${W / 2 - 48}" y="165" text-anchor="middle">${Math.ceil(end / 2)} rounds</text></svg>`;
 }
-$("#life").onclick = e => { const t = e.target.dataset?.turn; if (t != null) show(game.frames.findIndex(f => f[1].turn === +t)); };
+$("#life").onclick = e => { const t = e.target.dataset?.turn; if (t != null) jump(game.frames.findIndex(f => f[1].turn === +t)); };
 
 // ---- start
 try {
-  [meta, tables] = await Promise.all([ask({ cmd: "meta" }), fetch("matrix.json").then(r => r.json())]);
+  let pics;
+  [meta, tables, pics] = await Promise.all([ask({ cmd: "meta" }), ...["matrix.json", "images.json"].map(f => fetch(f).then(r => r.json()))]);
+  setImages(pics);
   const pool = document.createElement("datalist"); pool.id = "pool";
   pool.innerHTML = Object.keys(meta.cards).filter(n => meta.pool.includes(n) || meta.decks.some(d => d.cards[n])).sort().map(n => `<option value="${esc(n)}">`).join("");
   document.body.append(pool);
   const h = location.hash.match(/^#(\w+)-(\w+)-(\d+)$/);
   if (h && deck(h[1]) && deck(h[2])) { sides[0].slug = h[1]; sides[1].slug = h[2]; $("#seed").value = h[3]; }
-  drawMatrix(); drawSides();
-  if (h) { await watch(); $("#watch").scrollIntoView(); }
+  drawMatrix(); drawCompare(); drawSides();
+  if (h) await watch();
 } catch (e) { $("#matrix-sub").textContent = "The page could not start: " + e.message; }

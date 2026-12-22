@@ -14,7 +14,9 @@
   is neutral for the default pilot.
 - Maybeboard cards no deck plays: `data/pool.json` (they need `oracle.json` and `cards.json` entries).
 - The page: `tools/build_site.sh` after any change to `src/` or `data/`, then check it in a browser. New deck: also add it to
-  `DECKS` in `src/web.rs` and to `docs/matrix.json`.
+  `DECKS` in `src/web.rs` and to `docs/matrix.json`, and run `tools/images.py`.
+- The page shows originals and adjusted decks side by side: `all` in `matrix.json` is one matrix of all 14 decks; `ADJUSTED` in `app.js` pairs them.
+  `docs/table.js` keeps one element per card and matches it between frames by id, else by name: check new frames by stepping and by jumping.
 - After a change that moves results, or for a new deck, run `duelsim hands` with all nine decks again (it writes `data/mulligans.json`),
   and check it with `run DECK,DECK --land-count 2` (the old rule in seat 2).
 - The engine comes from edh-pod-sim (commit 0cc0dd8) and has diverged; Lathliss stays as a regression test of the shared rules.
