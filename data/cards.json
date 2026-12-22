@@ -60,7 +60,7 @@
 "Ever After": {"spell": [{"do": "reanimate", "n": 2, "f": "creature"}], "to_bottom": true, "note": "the creatures don't become Zombies"},
 "Reassembling Skeleton": {"act": [{"zone": "graveyard", "cost": "{1}{B}", "do": [{"do": "return_self"}]}], "value": 0.7},
 "Revenant": {"cda": "gy#creature"},
-"Royal Assassin": {"act": [{"tap": true, "in_combat": true, "do": [{"do": "remove", "how": "destroy", "to": "creature opp tapped"}]}], "value": 3},
+"Royal Assassin": {"act": [{"tap": true, "in_combat": true, "do": [{"do": "remove", "how": "destroy", "to": "creature opp tapped"}]}], "value": 3, "note": "used only during combat"},
 "Sign in Blood": {"spell": [{"do": "choose", "of": [[{"do": "draw", "n": 2}, {"do": "life", "n": -2, "who": "you"}], [{"do": "draw", "n": 2, "who": "opps"}, {"do": "life", "n": -2, "who": "opps"}]]}], "note": "aimed at an opponent it hits all of them (more than two players)"},
 "Stitcher's Supplier": {"trig": [{"on": "enter_self", "do": [{"do": "mill", "n": 3}]}, {"on": "die_self", "do": [{"do": "mill", "n": 3}]}]},
 "Terror Tide": {"spell": [{"do": "pump", "p": "neg gy#noninstant nonsorcery", "t": "neg gy#noninstant nonsorcery", "to": "each creature"}]},
