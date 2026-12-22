@@ -25,6 +25,12 @@ keywords! {
     CHANGELING "changeling" 17, UNCOUNTERABLE "uncounterable" 18, CANT_ATTACK "cant_attack" 19,
     INFECT "infect" 20, DEFENDER "defender" 21,
     CAN_ATTACK "can_attack" 22,
+    // 23 to 27: protection
+    SHADOW "shadow" 28, MUST_ATTACK "must_attack" 29, THREE_BLOCKERS "three_blockers" 30,
+}
+/// How many creatures it takes to block something with these keywords.
+pub fn blockers_needed(kw: u32) -> usize {
+    if kw & THREE_BLOCKERS != 0 { 3 } else if kw & MENACE != 0 { 2 } else { 1 }
 }
 
 /// Protection from colours is five more keyword bits, in the order of `COLORS`.
@@ -202,6 +208,8 @@ pub enum Num {
     Died,
     /// total power of the matching permanents
     SumPower(Filter),
+    /// mana symbols of this colour in the costs of your permanents
+    Devotion(u8),
 }
 impl Default for Num {
     fn default() -> Self {
@@ -214,6 +222,7 @@ fn parse_num(s: &str) -> Result<Num, String> {
     if let Some(r) = s.strip_prefix("half ") { return Ok(Num::Half(Box::new(parse_num(r)?))) }
     if let Some(r) = s.strip_prefix("neg ") { return Ok(Num::Neg(Box::new(parse_num(r)?))) }
     if let Some(r) = s.strip_prefix("power#") { return Ok(Num::SumPower(r.to_string().try_into()?)) }
+    if let Some(r) = s.strip_prefix("devotion ") { return Ok(Num::Devotion(COLORS.iter().position(|c| r == c.to_string()).ok_or(format!("colour in '{s}'"))? as u8)) }
     if let Some(r) = s.strip_prefix("gy#") { return Ok(Num::GyCount(r.to_string().try_into()?)) }
     if let Some(r) = s.strip_prefix('#') { return Ok(Num::Count(r.to_string().try_into()?)) }
     Ok(match s {
@@ -251,11 +260,16 @@ pub enum Cond {
     AllZones,
     /// the spell (`it`) shares its name with a card in your graveyard
     NameInGy,
+    /// this Equipment or Aura is on something
+    Attached,
+    /// "... & ..."
+    Both(Box<Cond>, Box<Cond>),
 }
 impl TryFrom<String> for Cond {
     type Error = String;
     fn try_from(s: String) -> Result<Cond, String> {
         let int = |x: &str| x.trim().parse::<i32>().map_err(|_| format!("number in '{s}'"));
+        if let Some((a, b)) = s.split_once(" & ") { return Ok(Cond::Both(Box::new(a.to_string().try_into()?), Box::new(b.to_string().try_into()?))) }
         if let Some(r) = s.strip_prefix("behold ") { return Ok(Cond::Behold(r.to_string().try_into()?)) }
         if let Some(r) = s.strip_prefix("opp_damaged ") { return Ok(Cond::OppDamaged(int(r)?)) }
         if let Some((l, r)) = s.split_once(" >= ") { return Ok(Cond::Ge(parse_num(l)?, int(r)?)) }
@@ -263,7 +277,7 @@ impl TryFrom<String> for Cond {
         Ok(match s.as_str() {
             "monarch" => Cond::Monarch, "commander" => Cond::Commander, "celebration" => Cond::Celebration,
             "most_life" => Cond::MostLife, "first_attack" => Cond::FirstAttack,
-            "all_zones" => Cond::AllZones, "name_in_gy" => Cond::NameInGy,
+            "all_zones" => Cond::AllZones, "name_in_gy" => Cond::NameInGy, "attached" => Cond::Attached,
             _ => return Err(format!("unknown condition '{s}'")),
         })
     }
@@ -335,7 +349,8 @@ pub enum Until {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Fx {
-    Damage { n: Num, to: Sel },
+    /// `theirs`: an opponent chooses the target
+    Damage { n: Num, to: Sel, #[serde(default)] theirs: bool },
     /// `max_t`: only what has at most this toughness
     Remove { how: How, to: Sel, max_t: Option<Num>, #[serde(default)] no_regen: bool },
     Draw { #[serde(default)] n: Num, #[serde(default = "you")] who: Sel },
@@ -343,7 +358,8 @@ pub enum Fx {
     Rummage { discard: i32, draw: i32 },
     /// discard any number, draw that many
     Wheel,
-    Token { name: String, #[serde(default)] n: Num, #[serde(default)] tapped: bool },
+    /// `attach`: the source, an Equipment, goes onto it
+    Token { name: String, #[serde(default)] n: Num, #[serde(default)] tapped: bool, #[serde(default)] attach: bool },
     Counters { #[serde(default)] n: Num, #[serde(default)] to: Sel },
     /// a charge / gold / page counter on the source
     Charge { #[serde(default)] n: Num },
@@ -380,8 +396,26 @@ pub enum Fx {
     LandDrop { #[serde(default)] n: i32 },
     /// a creature of yours and an opponent's deal damage equal to their power to each other
     Fight { #[serde(default)] p: i32, #[serde(default)] t: i32 },
-    /// a matching card from the library onto the battlefield
-    Fetch { f: Filter, #[serde(default)] tapped: bool },
+    /// a matching card from the library onto the battlefield, or to hand
+    Fetch { f: Filter, #[serde(default)] tapped: bool, #[serde(default)] hand: bool },
+    /// exile n of your permanents and return them
+    Blink { n: usize, f: Filter },
+    /// the target doesn't untap the next time it would
+    Stun { to: Sel },
+    /// these players' graveyards are exiled
+    ExileGy { who: Sel },
+    /// the best card of an opponent's graveyard is exiled
+    ExileCard,
+    /// an opponent puts a card from hand on top of their library
+    TopDeck,
+    /// the target and what is on it leave the game until the source leaves the battlefield (phasing)
+    Phase { f: Filter },
+    /// each opponent sacrifices a creature
+    Edict,
+    SacSelf,
+    /// this card from the graveyard into exile (a cost) or into the library
+    ExileSelf,
+    ShuffleSelf,
     /// control of the target until end of turn; it untaps
     Steal { to: Sel, #[serde(default)] kw: Kw },
     Mill { n: Num, #[serde(default = "you")] who: Sel },
@@ -461,6 +495,12 @@ pub enum Ev {
     /// you put -1/-1 counters on a creature (`x` of them)
     Wither,
     GainLife,
+    /// this left the battlefield, for whichever zone
+    LeaveSelf,
+    /// this went from the battlefield to the graveyard, creature or not
+    GraveSelf,
+    /// the end step of any player
+    EndStep,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -506,6 +546,8 @@ pub struct Act {
     pub cond: Option<Cond>,
     /// only worth using after blocks (firebreathing)
     pub combat: bool,
+    /// the pilot also considers using it several times at once
+    pub repeat: bool,
     #[serde(rename = "do")]
     pub fx: Vec<Fx>,
 }
@@ -526,6 +568,18 @@ pub struct ManaAb {
     pub uncounter: bool,
     /// a matching spell paid with this enters with haste
     pub haste: Option<Filter>,
+    /// a filter: "{1}: add one mana", so it changes the colour of a mana and adds none
+    pub filter: bool,
+    /// ... without tapping, once each turn
+    pub untapped: bool,
+}
+/// Paying life instead of the mana cost, under a condition.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LifeCost {
+    pub n: i32,
+    #[serde(rename = "if")]
+    pub cond: Cond,
 }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -646,6 +700,13 @@ pub struct Rules {
     pub discard_cost: i32,
     pub equip: Option<Equip>,
     pub cycle: Option<Cost>,
+    /// cycling finds one of these instead of drawing (swampcycling)
+    pub landcycle: Option<Filter>,
+    pub life_cost: Option<LifeCost>,
+    /// counterspells aimed at this cost that much more
+    pub counter_tax: i32,
+    /// one of a set of lands that are worth more together (the Urza lands)
+    pub set: bool,
     pub chapters: Vec<Vec<Fx>>,
     /// matching spells may be cast from the top of the library (and gain haste)
     pub cast_top: Option<Filter>,
@@ -724,6 +785,8 @@ pub struct Deck {
     pub wish: Option<CardId>,
     /// it has a card that untaps a mana source for a loop (Freed from the Real)
     pub loops: bool,
+    /// its lands that are worth more together
+    pub set: Vec<CardId>,
     /// When to keep an opening hand (data/mulligans.json); None: a rule of thumb.
     pub keep: Option<Keep>,
 }
@@ -841,7 +904,9 @@ impl Db {
                 None => cards.iter().fold(0, |a, &c: &CardId| a | db.cards[c as usize].colors),
             };
             let wish = cards.iter().copied().find(|&c: &CardId| db.cards[c as usize].r.all_zones);
-            db.decks.push(Deck { keep: None, slug, commander, colors, loops: cards.iter().any(|&c| db.cards[c as usize].r.untaps.is_some()), cards, wish, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            let mut set: Vec<CardId> = cards.iter().copied().filter(|&c: &CardId| db.cards[c as usize].r.set).collect();
+            set.dedup();
+            db.decks.push(Deck { set, keep: None, slug, commander, colors, loops: cards.iter().any(|&c| db.cards[c as usize].r.untaps.is_some()), cards, wish, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         Ok(db)
     }

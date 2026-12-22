@@ -30,7 +30,7 @@ export class Seat {
   }
   /** Shows a decision; `f` is the frame on the table. */
   open(ask, f, opts) {
-    Object.assign(this, { ask, f, opts, sel: null, to: new Map(), hinted: false });
+    Object.assign(this, { ask, f, opts, sel: null, note: "", to: new Map((ask.must || []).map(i => [i, ask.player])), hinted: false });
     this.draw();
   }
   /** Nothing to decide right now: html in the bar instead. */
@@ -164,13 +164,13 @@ export class Seat {
     this.bar(`<b>Attack?</b> ${n ? `${sum} damage if nothing blocks${pw ? `, ${cards(pw)} at the planeswalker` : ""}.` : `Click your creatures.${a.walker != null ? " A second click sends one at the planeswalker." : ""}`}`,
       `<button class="primary" data-do="attack">${n ? `Attack with ${n}` : "No attack"}</button><button data-do="all">${n === a.can.length ? "None" : "All"}</button>`, `<button data-do="hint">Hint</button>`);
   }
-  all() { const a = this.ask; this.to = new Map(this.to.size === a.can.length ? [] : a.can.map(i => [i, a.player])); this.draw(); }
+  all() { const a = this.ask; this.to = new Map(this.to.size === a.can.length ? a.must.map(i => [i, a.player]) : a.can.map(i => [i, a.player])); this.draw(); }
   attack() { this.answer({ attack: [...this.to] }); }
   click_attack(c) {
     const id = c && this.idOf(c), a = this.ask;
     if (id == null || !a.can.includes(id)) return false;
     const now = this.to.get(id);
-    if (now == null) this.to.set(id, a.player); else if (now === a.player && a.walker != null) this.to.set(id, a.walker); else this.to.delete(id);
+    if (now == null) this.to.set(id, a.player); else if (now === a.player && a.walker != null) this.to.set(id, a.walker); else if (a.must.includes(id)) this.to.set(id, a.player); else this.to.delete(id);
     this.draw(); return true;
   }
 
@@ -180,18 +180,31 @@ export class Seat {
     for (const [, l] of a.attackers) for (const b of l) on.set("b" + b, this.to.has(b) || this.sel === b ? "can chosen" : "can");
     if (this.sel) for (const x of can(this.sel)) on.set("b" + x, "target");
     this.mark(on); this.table.link([...this.to]);
-    const n = x => [...this.to.values()].filter(y => y === x).length, me = this.f.pl[this.opts.me], short = a.menace.filter(x => n(x) === 1);
+    const n = x => [...this.to.values()].filter(y => y === x).length, me = this.f.pl[this.opts.me], short = a.menace.filter(([x, k]) => n(x) && n(x) < k);
     const through = a.attackers.filter(([x]) => !n(x) && !this.f.bf.some(m => m.id === x && m.walker)).reduce((s, [x]) => s + Math.max(0, this.f.bf.find(m => m.id === x)?.p ?? 0), 0);
-    this.bar(this.sel ? `${esc(this.name(this.sel))}: choose the attacker` : `<b>You are attacked.</b> ${through} unblocked damage, you have ${me.life} life.${short.length ? ` ${esc(this.name(short[0]))} has menace: it takes two blockers.` : this.to.size ? "" : " Click a creature to block with it."}`,
+    this.bar(this.sel ? `${esc(this.name(this.sel))}: choose the attacker` : `<b>You are attacked.</b> ${through} unblocked damage, you have ${me.life} life.${short.length ? ` It takes ${short[0][1] === 2 ? "two" : "three"} creatures to block ${esc(this.name(short[0][0]))}.` : this.to.size ? "" : " Click a creature to block with it."}${this.note ? ` <span class="hint">${esc(this.note)}</span>` : a.later.length ? ` <span class="hint">${esc(a.later.join(", "))}: after you confirm the blocks.</span>` : ""}`,
       `<button class="primary" data-do="block" ${short.length ? "disabled" : ""}>${this.to.size ? `Block with ${this.to.size}` : "No blocks"}</button>`, `<button data-do="hint">Hint</button>`);
   }
   block() { this.answer({ block: [...this.to] }); }
   click_block(c) {
-    const id = c && this.idOf(c), a = this.ask; if (id == null) return false;
+    const id = c && this.idOf(c), a = this.ask; if (!c) return false;
+    this.note = "";
+    if (id == null) {
+      // a card in hand: there is a moment for it, but not this one
+      if (!this.key(c).startsWith(`h${this.opts.me}:`) || !a.later.includes(c.name_)) return false;
+      this.note = `Confirm the blocks first; then you can cast ${c.name_} on a creature that fights.`; this.draw(); return true;
+    }
     const can = b => a.attackers.filter(x => x[1].includes(b)).map(x => x[0]);
     if (this.sel && can(this.sel).includes(id)) { this.to.set(this.sel, id); this.sel = null; this.draw(); return true; }
-    const l = can(id); if (!l.length) return false;
-    if (this.to.has(id)) this.to.delete(id); else if (this.sel === id) this.sel = null; else if (l.length === 1) { this.to.set(id, l[0]); this.sel = null; } else this.sel = id;
+    const l = can(id);
+    if (!l.length) {
+      const w = a.why.find(x => x[0] === id); if (!w) return false;
+      this.note = `${this.name(id)} ${w[1]}.`; this.sel = null; this.draw(); return true;
+    }
+    if (this.to.has(id)) this.to.delete(id); else if (this.sel === id) this.sel = null; else if (l.length === 1) {
+      this.to.set(id, l[0]); this.sel = null;
+      const w = a.why.find(x => x[0] !== l[0] && !can(id).includes(x[0])); if (w) this.note = `${this.name(w[0])} ${w[1]}.`;
+    } else this.sel = id;
     this.draw(); return true;
   }
 }

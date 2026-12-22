@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nine beginner decks, simulated</title>
-<meta name="description" content="Nine 60-card Magic beginner decks played against each other by a simulator that runs in your browser.">
+<title>60-card Magic decks, simulated</title>
+<meta name="description" content="60-card Magic decks, beginner and Pauper, played against each other by a simulator that runs in your browser.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='2' y='1' width='8' height='12' rx='1.5' fill='%23257de0'/><rect x='6' y='3' width='8' height='12' rx='1.5' fill='%23f47230'/></svg>">
 <link rel="preconnect" href="https://cards.scryfall.io">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>Nine beginner decks, simulated</h1>
+  <h1>60-card Magic decks, simulated</h1>
   <p>Which 60-card deck beats which, according to an engine that plays whole games of Magic. It runs in your browser: play a deck yourself against it, watch a game, compare the decks, or change one and try it.</p>
+  <nav class="tabs" id="formats" aria-label="Format"></nav>
 </header>
 <main>
   <section aria-labelledby="h-watch" id="watch">
@@ -47,14 +48,14 @@
     </div>
   </section>
 
-  <section aria-labelledby="h-compare">
+  <section aria-labelledby="h-compare" id="s-compare">
     <h2 id="h-compare">Original and adjusted decks</h2>
     <p class="sub">Four decks have a version meant to even out the field: White and Black softer, Blue and Bant stronger. The numbers are average win rates with the fast pilot, 3,000 games against each opponent.</p>
     <div id="compare"></div>
   </section>
   <section aria-labelledby="h-matrix">
     <div class="head">
-      <h2 id="h-matrix">Every deck against every other</h2>
+      <h2 id="h-matrix"></h2>
       <div class="segs"><div class="seg" role="group" aria-label="Decks" id="deck-seg"></div><div class="seg" role="group" aria-label="Pilot" id="pilot-seg"></div></div>
     </div>
     <p class="sub" id="matrix-sub"></p>

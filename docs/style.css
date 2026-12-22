@@ -18,6 +18,10 @@ header, main, footer { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
 header { padding-top: 48px; }
 h1 { font-size: clamp(1.8rem, 5vw, 2.7rem); line-height: 1.1; letter-spacing: -.025em; margin: 0 0 12px; text-wrap: balance; }
 header p { max-width: 62ch; margin: 0; color: var(--ink2); font-size: 1.05rem; }
+.tabs { display: flex; gap: 24px; margin-top: 28px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 8px 0; color: var(--ink2); font-weight: 600; white-space: nowrap; }
+.tabs button[aria-current=true] { color: var(--ink); border-color: var(--ink); }
+.list + h4 { margin: 12px 0 0; font-size: .92rem; }
 section { margin: 48px 0; }
 h2 { font-size: 1.35rem; letter-spacing: -.01em; margin: 0 0 8px; }
 h3 { font-size: 1rem; margin: 0 0 8px; }
@@ -34,11 +38,13 @@ button.primary { background: var(--ink); color: var(--page); border-color: var(-
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
 .seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 6px; overflow: hidden; }
+.seg[hidden] { display: none; }
 .seg button { border: 0; border-radius: 0; min-height: 36px; }
 .seg button[aria-pressed=true] { background: var(--ink); color: var(--page); }
 .scroll { overflow-x: auto; }
 
 #matrix { border-collapse: separate; border-spacing: 2px; width: 100%; min-width: 720px; font-variant-numeric: tabular-nums; }
+#matrix.pair { min-width: 0; max-width: 620px; }
 #matrix th { font-weight: 500; font-size: .88rem; color: var(--ink2); padding: 4px; text-align: center; }
 #matrix th:first-child { position: sticky; left: 0; background: var(--page); width: 9.5em; text-align: left; }
 #matrix tbody th { white-space: nowrap; color: var(--ink); padding-right: 12px; }
@@ -99,7 +105,7 @@ svg text { fill: var(--ink2); font: 12px system-ui, sans-serif; }
 .dev i { position: absolute; top: 0; bottom: 0; background: var(--s); }
 
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#watch { margin-top: 28px; }
+main > #watch { margin-top: 24px; }
 #boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .box { background: #222 center 30%/cover; border-radius: 12px; min-height: 230px; display: flex; align-items: flex-end; overflow: hidden; color: #fff; border-bottom: 4px solid var(--s); }
 .box > div { grid-template-columns: minmax(0, 1fr); width: 100%; padding: 70px 16px 14px; display: grid; gap: 6px; background: linear-gradient(#0000, #000c 55%); }

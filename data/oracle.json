@@ -64,6 +64,16 @@
   "type": "Sorcery",
   "text": "As an additional cost to cast this spell, sacrifice two creatures.\nDraw three cards."
  },
+ "Barrels of Blasting Jelly": {
+  "cost": "{1}",
+  "type": "Artifact",
+  "text": "{1}: Add one mana of any color. Activate only once each turn.\n{5}, {T}, Sacrifice this artifact: It deals 5 damage to target creature."
+ },
+ "Barren Moor": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped.\n{T}: Add {B}.\nCycling {B} ({B}, Discard this card: Draw a card.)"
+ },
  "Basilisk Collar": {
   "cost": "{1}",
   "type": "Artifact — Equipment",
@@ -74,15 +84,32 @@
   "type": "Enchantment",
   "text": "When this enchantment enters, you may discard a card. If you do, draw two cards.\n{1}, Sacrifice this enchantment: Creatures you control gain haste until end of turn."
  },
+ "Black Mage's Rod": {
+  "cost": "{1}{B}",
+  "type": "Artifact — Equipment",
+  "text": "Job select (When this Equipment enters, create a 1/1 colorless Hero creature token, then attach this to it.)\nEquipped creature gets +1/+0, has \"Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent,\" and is a Wizard in addition to its other types.\nEquip {3}"
+ },
  "Blasphemous Act": {
   "cost": "{8}{R}",
   "type": "Sorcery",
   "text": "This spell costs {1} less to cast for each creature on the battlefield.\nBlasphemous Act deals 13 damage to each creature."
  },
+ "Bojuka Bog": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped.\nWhen this land enters, exile target player's graveyard.\n{T}: Add {B}."
+ },
  "Bonders' Enclave": {
   "cost": "",
   "type": "Land",
   "text": "{T}: Add {C}.\n{3}, {T}: Draw a card. Activate only if you control a creature with power 4 or greater."
+ },
+ "Bramble Wurm": {
+  "cost": "{6}{G}",
+  "type": "Creature — Wurm",
+  "power": "7",
+  "toughness": "6",
+  "text": "Reach, trample\nWhen this creature enters, you gain 5 life.\n{2}{G}, Exile this card from your graveyard: You gain 5 life."
  },
  "Breaching Dragonstorm": {
   "cost": "{4}{R}",
@@ -98,6 +125,11 @@
   "cost": "{1}{R}",
   "type": "Instant",
   "text": "Double target creature's power until end of turn.\nFlashback {4}{R}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+ },
+ "Candy Trail": {
+  "cost": "{1}",
+  "type": "Artifact — Food Clue",
+  "text": "When this artifact enters, scry 2.\n{2}, {T}, Sacrifice this artifact: You gain 3 life and draw a card."
  },
  "Carnelian Orb of Dragonkind": {
   "cost": "{2}{R}",
@@ -150,6 +182,18 @@
   "type": "Instant",
   "text": "The owner of target permanent shuffles it into their library, then reveals the top card of their library. If it's a permanent card, they put it onto the battlefield."
  },
+ "Chittering Rats": {
+  "cost": "{1}{B}{B}",
+  "type": "Creature — Rat",
+  "power": "2",
+  "toughness": "2",
+  "text": "When this creature enters, target opponent puts a card from their hand on top of their library."
+ },
+ "Choking Sands": {
+  "cost": "{1}{B}{B}",
+  "type": "Sorcery",
+  "text": "Destroy target non-Swamp land. If that land was nonbasic, Choking Sands deals 2 damage to the land's controller."
+ },
  "Cleansing Wildfire": {
   "cost": "{1}{R}",
   "type": "Sorcery",
@@ -165,10 +209,21 @@
   "type": "Artifact",
   "text": "{T}: Add one mana of any color in your commander's color identity.\nSacrifice this artifact: Draw a card."
  },
+ "Conduit Pylons": {
+  "cost": "",
+  "type": "Land — Desert",
+  "text": "When this land enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)\n{T}: Add {C}.\n{1}, {T}: Add one mana of any color."
+ },
  "Consider": {
   "cost": "{U}",
   "type": "Instant",
   "text": "Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)\nDraw a card."
+ },
+ "Consuming Sepulcher": {
+  "cost": "",
+  "type": "Artifact",
+  "text": "At the beginning of your upkeep, each opponent loses 1 life and you gain 1 life.",
+  "colors": "B"
  },
  "Corpse Churn": {
   "cost": "{1}{B}",
@@ -184,6 +239,11 @@
   "cost": "{R}",
   "type": "Sorcery",
   "text": "Creatures you control gain trample until end of turn. (Each of those creatures can deal excess combat damage to the player or planeswalker it's attacking.)\nDraw a card."
+ },
+ "Crop Rotation": {
+  "cost": "{G}",
+  "type": "Instant",
+  "text": "As an additional cost to cast this spell, sacrifice a land.\nSearch your library for a land card, put that card onto the battlefield, then shuffle."
  },
  "Crow of Dark Tidings": {
   "cost": "{2}{B}",
@@ -209,12 +269,24 @@
   "toughness": "*",
   "text": "Crusader of Odric's power and toughness are each equal to the number of creatures you control."
  },
+ "Cryogen Relic": {
+  "cost": "{1}{U}",
+  "type": "Artifact",
+  "text": "When this artifact enters or leaves the battlefield, draw a card.\n{1}{U}, Sacrifice this artifact: Put a stun counter on up to one target tapped creature. (If a permanent with a stun counter would become untapped, remove one from it instead.)"
+ },
  "Cryptic Serpent": {
   "cost": "{5}{U}{U}",
   "type": "Creature — Serpent",
   "power": "6",
   "toughness": "5",
   "text": "This spell costs {1} less to cast for each instant and sorcery card in your graveyard."
+ },
+ "Cuombajj Witches": {
+  "cost": "{B}{B}",
+  "type": "Creature — Human Wizard",
+  "power": "1",
+  "toughness": "3",
+  "text": "{T}: This creature deals 1 damage to any target and 1 damage to any target of an opponent's choice."
  },
  "Curator of Mysteries": {
   "cost": "{2}{U}{U}",
@@ -235,10 +307,22 @@
   "toughness": "3",
   "text": "Whenever you're dealt damage, you may create that many 1/1 white Soldier creature tokens."
  },
+ "Dauthi Slayer": {
+  "cost": "{B}{B}",
+  "type": "Creature — Dauthi Soldier",
+  "power": "2",
+  "toughness": "2",
+  "text": "Shadow (This creature can block or be blocked by only creatures with shadow.)\nThis creature attacks each combat if able."
+ },
  "Dawnglow Infusion": {
   "cost": "{X}{G/W}",
   "type": "Sorcery",
   "text": "You gain X life if {G} was spent to cast this spell and X life if {W} was spent to cast this spell. (Do both if {G}{W} was spent.)"
+ },
+ "Defile": {
+  "cost": "{B}",
+  "type": "Instant",
+  "text": "Target creature gets -1/-1 until end of turn for each Swamp you control."
  },
  "Diregraf Ghoul": {
   "cost": "{B}",
@@ -261,6 +345,11 @@
   "cost": "{B}{B}",
   "type": "Sorcery",
   "text": "Target player reveals their hand. You choose a nonland card from it. That player discards that card."
+ },
+ "Divest": {
+  "cost": "{B}",
+  "type": "Sorcery",
+  "text": "Target player reveals their hand. You choose an artifact or creature card from it. That player discards that card."
  },
  "Doom Blade": {
   "cost": "{1}{B}",
@@ -350,6 +439,11 @@
   "type": "Sorcery",
   "text": "All creatures get -2/-2 until end of turn. Scry 1. (Look at the top card of your library. You may put that card on the bottom.)"
  },
+ "Duress": {
+  "cost": "{B}",
+  "type": "Sorcery",
+  "text": "Target opponent reveals their hand. You choose a noncreature, nonland card from it. That player discards that card."
+ },
  "Electrostatic Infantry": {
   "cost": "{1}{R}",
   "type": "Creature — Dwarf Wizard",
@@ -403,10 +497,20 @@
   "type": "Sorcery",
   "text": "Return up to two target creature cards from your graveyard to the battlefield. Each of those creatures is a black Zombie in addition to its other colors and types. Put Ever After on the bottom of its owner's library."
  },
+ "Eviscerator's Insight": {
+  "cost": "{1}{B}",
+  "type": "Instant",
+  "text": "As an additional cost to cast this spell, sacrifice an artifact or creature.\nDraw two cards.\nFlashback {4}{B} (You may cast this card from your graveyard for its flashback cost and any additional costs. Then exile it.)"
+ },
  "Evolving Wilds": {
   "cost": "",
   "type": "Land",
   "text": "{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle."
+ },
+ "Expedition Map": {
+  "cost": "{1}",
+  "type": "Artifact",
+  "text": "{2}, {T}, Sacrifice this artifact: Search your library for a land card, reveal it, put it into your hand, then shuffle."
  },
  "Explore": {
   "cost": "{1}{G}",
@@ -512,10 +616,20 @@
   "toughness": "12",
   "text": "This spell costs {X} less to cast, where X is the total power of creatures you control.\nTrample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)"
  },
+ "Ghostly Flicker": {
+  "cost": "{2}{U}",
+  "type": "Instant",
+  "text": "Exile two target artifacts, creatures, and/or lands you control, then return those cards to the battlefield under your control."
+ },
  "Giant Growth": {
   "cost": "{G}",
   "type": "Instant",
   "text": "Target creature gets +3/+3 until end of turn."
+ },
+ "Giant's Boulder": {
+  "cost": "{1}",
+  "type": "Artifact",
+  "text": "When this artifact enters, scry 2. (Look at the top two cards of your library, then put any number of them on the bottom and the rest on top in any order.)\n{1}, {T}: Add one mana of any color.\n{7}, {T}, Sacrifice this artifact: Destroy target permanent."
  },
  "Gigantosaurus": {
   "cost": "{G}{G}{G}{G}{G}",
@@ -579,6 +693,13 @@
   "toughness": "4",
   "text": "Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)\nWhenever this creature deals combat damage to a player, that player loses life equal to the number of creature cards in your graveyard."
  },
+ "Gray Merchant of Asphodel": {
+  "cost": "{3}{B}{B}",
+  "type": "Creature — Zombie",
+  "power": "2",
+  "toughness": "4",
+  "text": "When this creature enters, each opponent loses X life, where X is your devotion to black. You gain life equal to the life lost this way. (Each {B} in the mana costs of permanents you control counts toward your devotion to black.)"
+ },
  "Guardians of Meletis": {
   "cost": "{3}",
   "type": "Artifact Creature — Golem",
@@ -638,6 +759,11 @@
   "power": "0",
   "toughness": "6",
   "text": "Defender, flying"
+ },
+ "Hydroblast": {
+  "cost": "{U}",
+  "type": "Instant",
+  "text": "Choose one —\n• Counter target spell if it's red.\n• Destroy target permanent if it's red."
  },
  "Hypnotic Specter": {
   "cost": "{1}{B}{B}",
@@ -703,6 +829,11 @@
   "toughness": "4",
   "text": "Menace (This creature can't be blocked except by two or more creatures.)\nWhenever a creature you control attacks a player alone, discard a card, then draw a card. Then put a +1/+1 counter on that creature for each card you've discarded this turn."
  },
+ "Kaervek's Torch": {
+  "cost": "{X}{R}",
+  "type": "Sorcery",
+  "text": "As long as Kaervek's Torch is on the stack, spells that target it cost {2} more to cast.\nKaervek's Torch deals X damage to any target."
+ },
  "Kalonian Tusker": {
   "cost": "{G}{G}",
   "type": "Creature — Beast",
@@ -735,6 +866,11 @@
   "power": "4",
   "toughness": "5",
   "text": ""
+ },
+ "Lembas": {
+  "cost": "{2}",
+  "type": "Artifact — Food",
+  "text": "When this artifact enters, scry 1, then draw a card.\n{2}, {T}, Sacrifice this artifact: You gain 3 life.\nWhen this artifact is put into a graveyard from the battlefield, its owner shuffles it into their library."
  },
  "Leyline Tyrant": {
   "cost": "{2}{R}{R}",
@@ -812,10 +948,22 @@
   "type": "Instant",
   "text": "Look at the top three cards of your library. Put one of those cards into your hand, one into your graveyard, and one on the bottom of your library."
  },
+ "Moment's Peace": {
+  "cost": "{1}{G}",
+  "type": "Instant",
+  "text": "Prevent all combat damage that would be dealt this turn.\nFlashback {2}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+ },
  "Mountain": {
   "cost": "",
   "type": "Basic Land — Mountain",
   "text": "({T}: Add {R}.)"
+ },
+ "Mysidian Elder": {
+  "cost": "{2}{R}",
+  "type": "Creature — Human Wizard",
+  "power": "1",
+  "toughness": "3",
+  "text": "When this creature enters, create a 0/1 black Wizard creature token with \"Whenever you cast a noncreature spell, this token deals 1 damage to each opponent.\""
  },
  "Nested Shambler": {
   "cost": "{B}",
@@ -823,6 +971,16 @@
   "power": "1",
   "toughness": "1",
   "text": "When this creature dies, create X tapped 1/1 green Squirrel creature tokens, where X is this creature's power."
+ },
+ "Night's Whisper": {
+  "cost": "{1}{B}",
+  "type": "Sorcery",
+  "text": "You draw two cards and lose 2 life."
+ },
+ "Nihil Spellbomb": {
+  "cost": "{1}",
+  "type": "Artifact",
+  "text": "{T}, Sacrifice this artifact: Exile target player's graveyard.\nWhen this artifact is put into a graveyard from the battlefield, you may pay {B}. If you do, draw a card."
  },
  "Nogi, Draco-Zealot": {
   "cost": "{1}{R}{R}",
@@ -850,6 +1008,11 @@
   "cost": "",
   "type": "Land",
   "text": "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {W}{B}."
+ },
+ "Oubliette": {
+  "cost": "{1}{B}{B}",
+  "type": "Enchantment",
+  "text": "When this enchantment enters, target creature phases out until this enchantment leaves the battlefield. Tap that creature as it phases in this way. (Auras and Equipment phase out with it. While permanents are phased out, they're treated as though they don't exist.)"
  },
  "Outpost Siege": {
   "cost": "{3}{R}",
@@ -880,6 +1043,11 @@
   "toughness": "4",
   "text": "Defender\nWhenever a creature you control with defender blocks, you may gain 2 life."
  },
+ "Pestilence": {
+  "cost": "{2}{B}{B}",
+  "type": "Enchantment",
+  "text": "At the beginning of the end step, if no creatures are on the battlefield, sacrifice this enchantment.\n{B}: This enchantment deals 1 damage to each creature and each player."
+ },
  "Phantasmal Bear": {
   "cost": "{U}",
   "type": "Creature — Bear Illusion",
@@ -906,6 +1074,11 @@
   "type": "Basic Land — Plains",
   "text": "({T}: Add {W}.)"
  },
+ "Polluted Mire": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped.\n{T}: Add {B}.\nCycling {2} ({2}, Discard this card: Draw a card.)"
+ },
  "Portcullis Vine": {
   "cost": "{G}",
   "type": "Creature — Plant Wall",
@@ -917,6 +1090,11 @@
   "cost": "{G}",
   "type": "Sorcery",
   "text": "Target creature you control fights target creature you don't control. (Each deals damage equal to its power to the other.)"
+ },
+ "Prophetic Prism": {
+  "cost": "{2}",
+  "type": "Artifact",
+  "text": "When this artifact enters, draw a card.\n{1}, {T}: Add one mana of any color."
  },
  "Putrefy": {
   "cost": "{1}{B}{G}",
@@ -1034,6 +1212,11 @@
   "toughness": "3",
   "text": "When this creature enters, look at the top two cards of your library. Put one of them into your hand and the other on the bottom of your library."
  },
+ "Shade's Form": {
+  "cost": "{1}{B}{B}",
+  "type": "Enchantment — Aura",
+  "text": "Enchant creature\nEnchanted creature has \"{B}: This creature gets +1/+1 until end of turn.\"\nWhen enchanted creature dies, return that card to the battlefield under your control."
+ },
  "Shivan Devastator": {
   "cost": "{X}{R}",
   "type": "Creature — Dragon Hydra",
@@ -1058,10 +1241,20 @@
   "toughness": "5",
   "text": "Flying\nWhen this creature enters, you become the monarch.\nAt the beginning of your upkeep, if you're the monarch, create a 5/5 red Dragon creature token with flying."
  },
+ "Snuff Out": {
+  "cost": "{3}{B}",
+  "type": "Instant",
+  "text": "If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost.\nDestroy target nonblack creature. It can't be regenerated."
+ },
  "Sol Ring": {
   "cost": "{1}",
   "type": "Artifact",
   "text": "{T}: Add {C}{C}."
+ },
+ "Soul-Guide Lantern": {
+  "cost": "{1}",
+  "type": "Artifact",
+  "text": "When this artifact enters, exile target card from a graveyard.\n{T}, Sacrifice this artifact: Exile each opponent's graveyard.\n{1}, {T}, Sacrifice this artifact: Draw a card."
  },
  "Spark Elemental": {
   "cost": "{R}",
@@ -1160,6 +1353,11 @@
   "toughness": "4",
   "text": "Flying\nYou may look at the top card of your library any time.\nYou may cast creature spells with power 4 or greater from the top of your library. If you cast a creature spell this way, it gains haste until end of turn."
  },
+ "Tithing Blade": {
+  "cost": "{1}{B}",
+  "type": "Artifact",
+  "text": "When this artifact enters, each opponent sacrifices a creature of their choice.\nCraft with creature {4}{B} ({4}{B}, Exile this artifact, Exile a creature you control or a creature card from your graveyard: Return this card transformed under its owner's control. Craft only as a sorcery.)"
+ },
  "Traitorous Blood": {
   "cost": "{1}{R}{R}",
   "type": "Sorcery",
@@ -1169,6 +1367,13 @@
   "cost": "{7}{U}",
   "type": "Sorcery",
   "text": "Delve (Each card you exile from your graveyard while casting this spell pays for {1}.)\nDraw three cards."
+ },
+ "Troll of Khazad-dûm": {
+  "cost": "{5}{B}",
+  "type": "Creature — Troll",
+  "power": "6",
+  "toughness": "5",
+  "text": "This creature can't be blocked except by three or more creatures.\nSwampcycling {1} ({1}, Discard this card: Search your library for a Swamp card, reveal it, put it into your hand, then shuffle.)"
  },
  "Twinferno": {
   "cost": "{1}{R}",
@@ -1193,6 +1398,21 @@
   "cost": "{2}{R}{R}",
   "type": "Instant",
   "text": "As an additional cost to cast this spell, discard a card.\nDraw two cards and create two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+ },
+ "Urza's Mine": {
+  "cost": "",
+  "type": "Land — Urza's Mine",
+  "text": "{T}: Add {C}. If you control an Urza's Power-Plant and an Urza's Tower, add {C}{C} instead."
+ },
+ "Urza's Power Plant": {
+  "cost": "",
+  "type": "Land — Urza's Power-Plant",
+  "text": "{T}: Add {C}. If you control an Urza's Mine and an Urza's Tower, add {C}{C} instead."
+ },
+ "Urza's Tower": {
+  "cost": "",
+  "type": "Land — Urza's Tower",
+  "text": "{T}: Add {C}. If you control an Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead."
  },
  "Utvara Hellkite": {
   "cost": "{6}{R}{R}",

@@ -17,7 +17,17 @@ Written in Rust; the engine is adapted from a Commander pod simulator.
 | `izzet` | #8 spellslinger, copy loops | 5 / 14 |
 | `bant` | #9 defenders, Freed from the Real loops | 6 / 16 |
 
-Variants: `white2` (White as listed on TappedOut), `white3` and `black2` (softer), `blue2` and `bant2` (stronger); see "A fairer field".
+Pauper, a tab of its own on the page:
+
+| slug | deck | cards approximated / different cards |
+|---|---|---|
+| `ptron` | Tron, pingers | 3 / 22 |
+| `pblack` | mono-black devotion | 3 / 18 |
+
+Tron against Black: 44.5 to 55.5 with the default pilot (6,000 games, ±1.3), 52 to 48 with Monte Carlo (600 games, ±4), so about even
+when both are played better. Single games, without sideboards.
+
+Variants: `white2` (White as listed on TappedOut), `white3` and `black2` (softer), `blue2`, `bant2` and `bant3` (stronger); see "A fairer field".
 
 ## Use
 ```
@@ -44,7 +54,8 @@ at your next decision, which makes undo free. `docs/seat.js` shows the decision.
 Both decks are on the play equally often. The same seed always gives the same game.
 
 Add a deck: put the list in `data/lists/SLUG.txt`, run `python3 tools/import_deck.py SLUG --name "..."` (card facts from
-Scryfall), then describe its new cards in `data/cards.json`. Sideboards are stored but not used.
+Scryfall; `--format pauper` puts it on that tab), then describe its new cards in `data/cards.json`. A new format also needs a line in
+`FORMATS` in `docs/app.js` and its results under its name in `docs/matrix.json`. Sideboards are stored but not used.
 
 ## Results
 Win % of the row deck, default pilot, 3,000 games per pair (±1.8 points):

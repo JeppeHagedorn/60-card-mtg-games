@@ -8,7 +8,7 @@ fn db() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
     D.get_or_init(|| Db::load(".", &["lathliss".to_string()]).unwrap())
 }
-const DECKS: [&str; 11] = ["bant", "black", "blue", "golgari", "green", "izzet", "orzhov", "red", "white", "white2", "blue2"];
+const DECKS: [&str; 13] = ["bant", "black", "blue", "golgari", "green", "izzet", "orzhov", "red", "white", "white2", "blue2", "ptron", "pblack"];
 fn db60() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
     D.get_or_init(|| Db::load(".", &DECKS.map(String::from)).unwrap())
@@ -1010,7 +1010,8 @@ fn sixty_cards_stay_sixty() {
                             let q = &g.pl[p as usize];
                             if g.over { continue }
                             let bf = g.bf.iter().filter(|m| m.owner == p && !g.def(m.front.unwrap_or(m.card)).token).count();
-                            let n = bf + q.hand.len() + q.library.len() + q.gy.len() + q.gone.len();
+                            let away = g.phased.iter().filter(|x| x.1.owner == p && !g.def(x.1.card).token).count();
+                            let n = bf + away + q.hand.len() + q.library.len() + q.gy.len() + q.gone.len();
                             assert_eq!(n, 60, "{} - {}, seed {seed}, turn {}", DECKS[a], DECKS[b], g.turn);
                         }
                     }
@@ -1028,7 +1029,7 @@ fn the_web_interface_plays_the_same_games() {
     use serde_json::Value;
     let ask = |q: &str| serde_json::from_str::<Value>(&crate::web::answer(q)).unwrap();
     let m = ask(r#"{"cmd": "meta"}"#);
-    assert_eq!(m["decks"].as_array().unwrap().len(), 14);
+    assert_eq!(m["decks"].as_array().unwrap().len(), 17);
     let r = ask(r#"{"cmd": "run", "decks": ["green", "red"], "seed": 1, "n": 20}"#);
     assert_eq!(r["wins"][0].as_u64().unwrap() + r["wins"][1].as_u64().unwrap() + r["open"].as_u64().unwrap(), 20);
     // the same deck as a list of cards gives the same games
@@ -1183,16 +1184,16 @@ fn sit(decks: [&str; 2], seed: u64, mc: u32, mut pick: impl FnMut(&serde_json::V
 fn a_person_can_take_a_seat() {
     use serde_json::{json, Value};
     let hint = |a: &Value| match a["ask"].as_str().unwrap() { "attack" => json!({"attack": a["hint"]}), "block" => json!({"block": a["hint"]}), _ => json!({"act": a["hint"]}) };
-    let decks = ["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant"];
+    let decks = ["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "ptron", "pblack"];
     for (i, d) in decks.iter().enumerate() {
         // both on the play and on the draw
         for seed in [i as u64 + 1, i as u64 + 2] {
-            let (r, _) = sit([d, decks[(i + 3) % 9]], seed, 0, hint);
+            let (r, _) = sit([d, decks[(i + 3) % 11]], seed, 0, hint);
             assert!(!r["winner"].is_null() || r["turns"].as_u64().unwrap() >= 199);
         }
         // anything goes: whatever is offered must be possible
         let mut rng = Rng(i as u64 + 77);
-        sit([d, decks[(i + 5) % 9]], i as u64 + 1, 0, |a| {
+        sit([d, decks[(i + 5) % 11]], i as u64 + 1, 0, |a| {
             let list = |v: &Value| v.as_array().unwrap().clone();
             match a["ask"].as_str().unwrap() {
                 "attack" => json!({"attack": list(&a["can"]).iter().filter(|_| rng.below(2) == 0).map(|c| json!([c, a["player"]])).collect::<Vec<_>>()}),
@@ -1212,4 +1213,245 @@ fn moves_already_thought_out_are_kept() {
     crate::web::answer(r#"{"cmd": "play", "decks": ["blue", "green"], "seed": 1, "moves": []}"#);
     let q = json!({"cmd": "play", "decks": ["red", "green"], "seed": 3, "mc": 4, "moves": moves});
     assert_eq!(r, serde_json::from_str::<Value>(&crate::web::answer(&q.to_string())).unwrap());
+}
+
+// ---- Pauper: Tron and mono-black
+fn tron() -> T { T::duel("ptron", "pblack") }
+#[test]
+fn urza_lands_give_seven_together() {
+    let mut t = tron();
+    t.put(0, "Urza's Mine", 1);
+    t.put(0, "Urza's Tower", 2);
+    assert_eq!(t.0.mana_available(0), 3);
+    t.put(0, "Urza's Power Plant", 1);
+    assert_eq!(t.0.mana_available(0), 2 + 2 + 3 + 3);
+}
+#[test]
+fn a_filter_changes_the_colour_and_adds_no_mana() {
+    let mut t = tron();
+    t.put(0, "Urza's Mine", 2);
+    t.hand(0, "Crop Rotation");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)), "no green");
+    let p = t.put(0, "Prophetic Prism", 1);
+    assert_eq!(t.0.mana_available(0), 2);
+    t.0.pl[0].hand.clear();
+    t.hand(0, "Mysidian Elder");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)), "three mana from two lands");
+    t.put(0, "Urza's Mine", 1);
+    t.cast(0);
+    assert!(t.at(p).tapped);
+    assert_eq!(t.n(0, "Wizard 0/1"), 1);
+}
+#[test]
+fn a_filter_land_does_not_pay_for_itself() {
+    let mut t = tron();
+    t.put(0, "Conduit Pylons", 1);
+    t.hand(0, "Crop Rotation");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+    t.put(0, "Urza's Mine", 1);
+    assert!(t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+}
+#[test]
+fn barrels_filter_once_a_turn_without_tapping() {
+    let mut t = tron();
+    t.put(0, "Urza's Mine", 4);
+    let b = t.put(0, "Barrels of Blasting Jelly", 1);
+    t.hand(0, "Crop Rotation");
+    t.hand(0, "Crop Rotation");
+    t.cast(0);
+    assert!(!t.at(b).tapped);
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)), "once each turn");
+}
+#[test]
+fn noncreature_spells_ping_with_the_wizard_and_the_rod() {
+    let mut t = tron();
+    t.put(0, "Urza's Mine", 1);
+    t.put(0, "Swamp", 2);
+    t.put(0, "Mountain", 0);
+    t.put(0, "Wizard 0/1", 1);
+    t.hand(0, "Black Mage's Rod");
+    t.cast(0);
+    // the Rod sees no spell of its own, but it brings a Hero
+    assert_eq!((t.life(1), t.n(0, "Hero 1/1")), (19, 1));
+    let hero = t.0.bf.iter().find(|m| m.card == t.c("Hero 1/1")).unwrap().id;
+    assert_eq!(t.pt(hero), (2, 1));
+    t.hand(0, "Candy Trail");
+    t.cast(0);
+    assert_eq!(t.life(1), 17);
+}
+#[test]
+fn flicker_repeats_enter_and_leave_triggers() {
+    let mut t = tron();
+    t.put(0, "Island", 3);
+    let (r, i) = (t.put(0, "Cryogen Relic", 1), t.put(0, "Prophetic Prism", 1));
+    t.hand(0, "Ghostly Flicker");
+    t.cast(0);
+    // the Relic draws for leaving and for entering, the Prism for entering (or two lands come back untapped)
+    assert_eq!(t.0.pl[0].hand.len(), 3);
+    assert!(t.0.idx(r).is_none() && t.0.idx(i).is_none() && t.n(0, "Cryogen Relic") == 1);
+}
+#[test]
+fn lembas_goes_back_into_the_library() {
+    let mut t = tron();
+    t.put(0, "Island", 2);
+    let l = t.put(0, "Lembas", 1);
+    let n = t.0.pl[0].library.len();
+    t.use_act(l, 0);
+    assert_eq!((t.0.pl[0].library.len(), t.0.pl[0].gy.len(), t.life(0)), (n + 1, 0, 23));
+}
+#[test]
+fn map_and_rotation_find_the_missing_urza_land() {
+    let mut t = tron();
+    t.put(0, "Urza's Mine", 2);
+    t.put(0, "Urza's Tower", 1);
+    let m = t.put(0, "Expedition Map", 1);
+    t.use_act(m, 0);
+    assert_eq!(t.0.pl[0].hand, vec![t.c("Urza's Power Plant")]);
+}
+#[test]
+fn a_wurm_in_the_graveyard_gives_life_once() {
+    let mut t = tron();
+    t.put(0, "Conduit Pylons", 1);
+    t.put(0, "Urza's Mine", 3);
+    t.gy(0, "Bramble Wurm");
+    t.0.act(0, Action::GyAbility(0, 0));
+    assert_eq!((t.life(0), t.0.pl[0].gy.len(), t.0.pl[0].gone.len()), (25, 0, 1));
+}
+#[test]
+fn merchant_counts_devotion_with_itself() {
+    let mut t = T::duel("pblack", "ptron");
+    t.put(0, "Swamp", 5);
+    t.put(0, "Cuombajj Witches", 1);
+    t.put(0, "Pestilence", 1);
+    t.hand(0, "Gray Merchant of Asphodel");
+    t.cast(0);
+    assert_eq!((t.life(0), t.life(1)), (26, 14));
+}
+#[test]
+fn defile_shrinks_by_swamps() {
+    let mut t = T::duel("pblack", "ptron");
+    t.put(0, "Swamp", 5);
+    t.put(0, "Barren Moor", 2);
+    let w = t.put(1, "Bramble Wurm", 1);
+    t.hand(0, "Defile");
+    t.cast(0);
+    assert_eq!(t.pt(w), (2, 1));
+}
+#[test]
+fn snuff_out_costs_life_with_a_swamp() {
+    let mut t = T::duel("pblack", "ptron");
+    t.put(1, "Bramble Wurm", 1);
+    t.hand(0, "Snuff Out");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), LIFE)));
+    let s = t.put(0, "Swamp", 1);
+    t.cast(LIFE);
+    assert_eq!((t.life(0), t.n(1, "Bramble Wurm"), t.at(s).tapped), (16, 0, false));
+}
+#[test]
+fn oubliette_keeps_a_creature_away_and_gives_it_back() {
+    let mut t = T::duel("pblack", "ptron");
+    t.put(0, "Swamp", 3);
+    t.put(1, "Mysidian Elder", 1);
+    t.hand(0, "Oubliette");
+    t.cast(0);
+    assert_eq!((t.n(1, "Mysidian Elder"), t.0.phased.len()), (0, 1));
+    let o = t.0.bf.iter().find(|m| m.card == t.c("Oubliette")).unwrap().id;
+    let c = t.c("Giant's Boulder");
+    let b = t.0.enter(c, 1, 1, 0, false, false, None);
+    t.0.settle();
+    let _ = (o, b);
+    t.put(1, "Urza's Mine", 7);
+    t.0.act(1, Action::Ability(b, 0));
+    assert_eq!((t.n(0, "Oubliette"), t.n(1, "Mysidian Elder"), t.0.phased.len()), (0, 1, 0));
+    // phasing in is not entering
+    assert_eq!(t.n(1, "Wizard 0/1"), 0);
+}
+#[test]
+fn shadow_only_meets_shadow() {
+    let mut t = T::duel("pblack", "ptron");
+    let (s, w) = (t.put(0, "Dauthi Slayer", 1), t.put(1, "Mysidian Elder", 1));
+    let z = t.put(0, "Chittering Rats", 1);
+    let (a, b) = (t.at(s).kw, t.at(z).kw);
+    assert!(!t.0.can_block(t.at(w), a) && t.0.can_block(t.at(w), b) && !t.0.can_block(t.at(s), b));
+    // and it has to attack
+    let mut o = vec![];
+    t.0.force(&mut o);
+    assert_eq!(o, vec![(s, 1)]);
+}
+#[test]
+fn the_troll_needs_three_blockers() {
+    let mut t = T::duel("pblack", "ptron");
+    let k = t.put(0, "Troll of Khazad-dûm", 1);
+    t.0.pl[1].life = 6;
+    t.put(1, "Mysidian Elder", 2);
+    let mut b = vec![(k, 1, vec![])];
+    t.0.choose_blocks(1, &mut b);
+    assert!(b[0].2.is_empty());
+    t.put(1, "Mysidian Elder", 1);
+    t.0.choose_blocks(1, &mut b);
+    assert_eq!(b[0].2.len(), 3);
+}
+#[test]
+fn swampcycling_finds_a_swamp() {
+    let mut t = T::duel("pblack", "ptron");
+    t.put(0, "Swamp", 1);
+    t.hand(0, "Troll of Khazad-dûm");
+    t.0.act(0, Action::Cycle(0));
+    assert_eq!(t.0.pl[0].hand, vec![t.c("Swamp")]);
+}
+#[test]
+fn rats_put_a_card_on_top() {
+    let mut t = T::duel("pblack", "ptron");
+    t.put(0, "Swamp", 3);
+    t.0.pl[1].hand.clear();
+    t.hand(1, "Bramble Wurm");
+    t.hand(0, "Chittering Rats");
+    t.cast(0);
+    assert_eq!((t.0.pl[1].hand.len(), *t.0.pl[1].library.last().unwrap()), (0, t.c("Bramble Wurm")));
+}
+#[test]
+fn witches_let_the_opponent_choose_too() {
+    let mut t = T::duel("pblack", "ptron");
+    let w = t.put(0, "Cuombajj Witches", 1);
+    t.put(1, "Hero 1/1", 1);
+    t.use_act(w, 0);
+    assert_eq!(t.n(1, "Hero 1/1"), 0);
+    // theirs goes to player 0 or the Witches
+    assert!(t.life(0) == 19 || t.at(w).dmg == 1);
+}
+#[test]
+fn pestilence_hits_everything_and_goes_without_creatures() {
+    let mut t = T::duel("pblack", "ptron");
+    t.put(0, "Swamp", 2);
+    t.put(1, "Mysidian Elder", 1);
+    let p = t.put(0, "Pestilence", 1);
+    t.0.act(0, Action::Repeat(p, 0, 2));
+    assert_eq!((t.life(0), t.life(1), t.n(1, "Mysidian Elder")), (18, 18, 1));
+    t.0.end_turn();
+    assert_eq!(t.n(0, "Pestilence"), 1);
+    let mut t = T::duel("pblack", "ptron");
+    t.put(0, "Pestilence", 1);
+    t.0.end_turn();
+    assert_eq!(t.n(0, "Pestilence"), 0);
+}
+#[test]
+fn a_spellbomb_draws_for_black_mana() {
+    let mut t = T::duel("pblack", "ptron");
+    let s = t.put(0, "Nihil Spellbomb", 1);
+    t.put(0, "Swamp", 1);
+    t.gy(1, "Bramble Wurm");
+    t.use_act(s, 0);
+    assert_eq!((t.0.pl[1].gy.len(), t.0.pl[0].hand.len()), (0, 1));
+}
+#[test]
+fn insight_eats_an_artifact_and_comes_back() {
+    let mut t = tron();
+    t.put(0, "Swamp", 7);
+    t.put(0, "Expedition Map", 2);
+    t.hand(0, "Eviscerator's Insight");
+    t.cast(0);
+    let k = t.0.pl[0].gy.iter().position(|&c| c == t.c("Eviscerator's Insight")).unwrap();
+    assert!(t.0.legal(0, Action::Cast(From::Gy(k), 0)));
+    t.0.act(0, Action::Cast(From::Gy(k), 0));
+    assert_eq!((t.n(0, "Expedition Map"), t.0.pl[0].hand.len()), (0, 4));
 }

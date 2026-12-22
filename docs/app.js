@@ -19,14 +19,18 @@ const ask = (q, k = 0) => new Promise((ok, no) => {
   workers[k].postMessage({ id, q });
 });
 
+// a format is a tab: its decks, its results and the matchup it opens with
+const FORMATS = { beginner: { name: "Beginner decks", start: ["white", "green"] }, pauper: { name: "Pauper", start: ["ptron", "pblack"] } };
+let format = "beginner", all_;
 let meta, tables, pilotTable = "strong", deckTable = "original";
 const ADJUSTED = { white: "white3", black: "black2", blue: "blue2", bant: "bant2" };
-const FACE = { green: "Ghalta, Primal Hunger", red: "Chandra's Spitfire", white: "Knight-Captain of Eos", black: "Doom Whisperer", blue: "Jace, Unraveler of Secrets", golgari: "Vraska the Unseen", orzhov: "Liliana, Death's Majesty", izzet: "Haughty Djinn", bant: "Axebane Guardian", white2: "Darien, King of Kjeldor", white3: "Darien, King of Kjeldor", black2: "Doom Whisperer", blue2: "Cryptic Serpent", bant2: "Wall of Omens" };
+const FACE = { green: "Ghalta, Primal Hunger", red: "Chandra's Spitfire", white: "Knight-Captain of Eos", black: "Doom Whisperer", blue: "Jace, Unraveler of Secrets", golgari: "Vraska the Unseen", orzhov: "Liliana, Death's Majesty", izzet: "Haughty Djinn", bant: "Axebane Guardian", white2: "Darien, King of Kjeldor", white3: "Darien, King of Kjeldor", black2: "Doom Whisperer", blue2: "Cryptic Serpent", bant2: "Wall of Omens", bant3: "Hover Barrier", ptron: "Urza's Tower", pblack: "Gray Merchant of Asphodel" };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const options = slug => { const o = l => l.map(d => `<option value="${d.slug}" ${d.slug === slug ? "selected" : ""}>${esc(label(d)[0])}</option>`).join(""), old = d => !/\d$/.test(d.slug); return `<optgroup label="Original decks">${o(meta.decks.filter(old))}</optgroup><optgroup label="Adjusted decks">${o(meta.decks.filter(d => !old(d)))}</optgroup>`; };
+const mine = () => meta.decks.filter(d => d.format === format);
+const options = slug => { const o = l => l.map(d => `<option value="${d.slug}" ${d.slug === slug ? "selected" : ""}>${esc(label(d)[0])}</option>`).join(""), old = d => !/\d$/.test(d.slug); if (mine().every(old)) return o(mine()); return `<optgroup label="Original decks">${o(mine().filter(old))}</optgroup><optgroup label="Adjusted decks">${o(mine().filter(d => !old(d)))}</optgroup>`; };
 const sides = [{ slug: "white", cards: null }, { slug: "green", cards: null }];
 const deck = slug => meta.decks.find(d => d.slug === slug);
-const label = d => { const m = d.name.match(/^#\d+ ([^:]+): (.*)$/); return m ? [m[1], m[2]] : [cap(d.slug), d.name]; };
+const label = d => { const m = d.name.match(/^(?:#\d+ )?([^:]+): (.*)$/); return m ? [m[1], m[2]] : [cap(d.slug), d.name]; };
 const list = k => sides[k].cards ?? deck(sides[k].slug).cards;
 const plain = slug => label(deck(slug))[0];
 const title = k => plain(sides[k].slug) + (sides[k].cards ? " (edited)" : "") + (sides[0].slug === sides[1].slug && !sides[0].cards && !sides[1].cards ? [" A", " B"][k] : "");
@@ -79,10 +83,30 @@ function pileOf(names, heading) {
 }
 $("#card").onclose = () => $("#card").classList.remove("wide");
 
+// ---- formats
+function drawAll() {
+  tables = all_[format];
+  $("#formats").innerHTML = Object.entries(FORMATS).map(([k, f]) => `<button data-f="${k}" aria-current="${k === format}">${f.name}</button>`).join("");
+  drawMatrix(); drawCompare(); drawSides();
+}
+function setFormat(f) {
+  format = f; deckTable = "original";
+  FORMATS[f].start.forEach((slug, k) => { sides[k] = { slug, cards: null }; });
+}
+$("#formats").onclick = e => {
+  const f = e.target.dataset.f; if (!f || f === format) return;
+  // a game or a run of the other format ends here
+  pause(); seat.close(); game = null; $("#replay").hidden = true; job++; $("#run").disabled = false; $("#stop").hidden = true; $("#status").textContent = ""; $("#results").innerHTML = ""; shown = null;
+  history.replaceState(null, "", f === "beginner" ? location.pathname : "#" + f);
+  setFormat(f); drawAll();
+};
+
 // ---- matrix
 function drawMatrix() {
   const adj = deckTable === "adjusted";
-  const has = { strong: !adj || tables.strongAdjusted, fast: true };
+  const has = { strong: adj ? tables.strongAdjusted : tables.strong, fast: true }, pair = tables.decks.length < 3;
+  $("#matrix").classList.toggle("pair", pair);
+  $("#h-matrix").textContent = pair ? "Head to head" : "Every deck against every other";
   const use = has[pilotTable] ? pilotTable : "fast";
   const t = use === "fast" ? tables.all : adj ? tables.strongAdjusted : tables.strong;
   const all = tables.decks.map(d => adj && ADJUSTED[d] || d);
@@ -90,13 +114,14 @@ function drawMatrix() {
   const order = [...all].sort((a, b) => mean(b) - mean(a));
   const short = s => plain(s).replace(/,.*/, "") + (adj && /\d$/.test(s) ? "*" : "");
   $("#matrix-sub").textContent = t.note + (adj ? " * adjusted deck." : "") + " 50 would be even. Click a cell to try that matchup.";
-  $("#matrix").innerHTML = `<thead><tr><th><span>Win % of the row deck</span></th>${order.map(b => `<th scope="col">${short(b)}</th>`).join("")}<th scope="col">Average</th></tr></thead><tbody>` +
+  $("#matrix").innerHTML = `<thead><tr><th><span>Win % of the row deck</span></th>${order.map(b => `<th scope="col">${short(b)}</th>`).join("")}${pair ? "" : `<th scope="col">Average</th>`}</tr></thead><tbody>` +
     order.map(a => `<tr><th scope="row">${short(a)}</th>` + order.map(b => {
       if (a === b) return `<td class="self">–</td>`;
       const [w, n] = t.win[a][b], x = Math.min(1, Math.abs(w - 50) / 35) * 62;
-      return `<td><button style="--c:color-mix(in oklab, var(${w >= 50 ? "--a" : "--bad"}) ${x.toFixed(0)}%, var(--mid))" data-a="${a}" data-b="${b}" data-tip="${short(a)} wins ${w.toFixed(1)}% against ${short(b)} (±${(196 * Math.sqrt(w / 100 * (1 - w / 100) / n)).toFixed(1)}, ${n} games). Click to try it.">${w.toFixed(0)}</button></td>`;
-    }).join("") + `<td class="mean">${mean(a).toFixed(0)}</td></tr>`).join("") + "</tbody>";
+      return `<td><button style="--c:color-mix(in oklab, var(${w >= 50 ? "--a" : "--bad"}) ${x.toFixed(0)}%, var(--mid))" data-a="${a}" data-b="${b}" data-tip="${short(a)} wins ${w.toFixed(1)}% against ${short(b)} (±${(196 * Math.sqrt(w / 100 * (1 - w / 100) / n)).toFixed(1)}, ${n} games). Click to try it.">${w.toFixed(pair ? 1 : 0)}</button></td>`;
+    }).join("") + (pair ? "" : `<td class="mean">${mean(a).toFixed(0)}</td>`) + "</tr>").join("") + "</tbody>";
   const seg = (l, now) => l.map(([k, n, ok]) => `<button data-t="${k}" aria-pressed="${k === now}" ${ok === false ? "disabled" : ""}>${n}</button>`).join("");
+  $("#deck-seg").hidden = !tables.decks.some(d => ADJUSTED[d]);
   $("#deck-seg").innerHTML = seg([["original", "Original decks"], ["adjusted", "Adjusted decks"]], deckTable);
   $("#pilot-seg").innerHTML = seg([["strong", "Strong pilot", !!has.strong], ["fast", "Fast pilot"]], use);
 }
@@ -111,6 +136,8 @@ $("#matrix").onclick = e => {
 
 // ---- original against adjusted
 function drawCompare() {
+  const any = tables.decks.some(d => ADJUSTED[d]);
+  $("#s-compare").hidden = !any; if (!any) return;
   const W = tables.all.win, mean = (a, field) => { const o = field.filter(b => b !== a && b.replace(/\d$/, "") !== a.replace(/\d$/, "")); return o.reduce((s, b) => s + W[a][b][0], 0) / o.length; };
   const old = tables.decks, fair = old.map(d => ADJUSTED[d] || d);
   const bar = (a, b) => `<div class="dumb" data-tip="Original ${a.toFixed(1)}%, adjusted ${b.toFixed(1)}%"><i class="mid"></i><i class="span" style="left:${Math.min(a, b)}%;width:${Math.abs(a - b)}%"></i><i class="dot" style="left:${a}%"></i><i class="dot now" style="left:${b}%"></i></div>`;
@@ -136,7 +163,7 @@ function drawBoxes() {
   const w = !sides.some(s => s.cards) && sides[0].slug !== sides[1].slug && tables.all.win[sides[0].slug]?.[sides[1].slug]?.[0];
   $("#boxes").innerHTML = sides.map((s, k) => `<div class="box ${k ? "b" : "a"}" style="background-image:url('${img(FACE[s.slug], "art_crop")}')"><div>
     <select aria-label="${k ? "Deck at the top" : "Deck at the bottom"}" data-k="${k}">${options(s.slug)}</select>
-    <span>${esc(cap(label(deck(s.slug))[1]))}${s.cards ? " (edited)" : ""}</span>${w ? `<b>${(k ? 100 - w : w).toFixed(0)}%<small> of games won</small></b>` : ""}</div></div>`).join("");
+    <span>${esc(cap(label(deck(s.slug))[1]))}${s.cards ? " (edited)" : ""}</span>${w ? `<b>${k ? 100 - Math.round(w) : Math.round(w)}%<small> of games won</small></b>` : ""}</div></div>`).join("");
   $("#credit").textContent = `Art above: ${sides.map(s => `${FACE[s.slug]} by ${artist(FACE[s.slug])}`).join("; ")}.`;
 }
 $("#boxes").onchange = e => { sides[+e.target.dataset.k] = { slug: e.target.value, cards: null }; drawSides(opened()); };
@@ -150,6 +177,7 @@ function drawSides(open = [false, false]) {
       <p class="plan">${esc(cap(label(base)[1]))}</p>
       <details ${open[k] ? "open" : ""}><summary>${s.cards ? "Edited list" : "Card list"}, ${total} cards</summary>
       <ul class="list">${names.map(n => `<li class="${(cards[n] || 0) !== (base.cards[n] || 0) ? "changed" : ""}"><button class="pm" data-d="-1" data-n="${esc(n)}" aria-label="One less ${esc(n)}">−</button><span class="n">${cards[n] || 0}</span><button class="pm" data-d="1" data-n="${esc(n)}" aria-label="One more ${esc(n)}">+</button>${name(n)}<span class="cost">${cost(meta.cards[n].cost)}</span></li>`).join("")}</ul>
+      ${base.sideboard ? `<h4>Sideboard, not used here</h4><ul class="list">${Object.entries(base.sideboard).map(([n, c]) => `<li><span class="n">${c}</span><a class="name" href="https://scryfall.com/search?q=${encodeURIComponent('!"' + n + '"')}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join("")}</ul>` : ""}
       <div class="edit"><input type="text" list="pool" placeholder="Add a card (decks and maybeboards)" aria-label="Add a card">${s.cards ? `<button data-reset>Undo changes</button>` : ""}</div>
       ${total !== 60 || many.length ? `<p class="warn">${total !== 60 ? `${total} cards instead of 60. ` : ""}${many.length ? `More than four: ${esc(many.join(", "))}.` : ""}</p>` : ""}</details>`;
   });
@@ -328,7 +356,7 @@ async function watch() {
 }
 $("#load").onclick = () => watch();
 $("#random").onclick = () => {
-  const d = meta.decks.map(d => d.slug).sort(() => Math.random() - .5);
+  const d = mine().map(d => d.slug).sort(() => Math.random() - .5);
   sides[0] = { slug: d[0], cards: null }; sides[1] = { slug: d.find(x => x.replace(/\d$/, "") !== d[0].replace(/\d$/, "")), cards: null };
   $("#seed").value = 1 + Math.floor(Math.random() * 99999); drawSides(opened()); watch();
 };
@@ -443,13 +471,14 @@ $("#life").onclick = e => { const t = e.target.dataset?.turn; if (t != null) jum
 // ---- start
 try {
   let pics;
-  [meta, tables, pics] = await Promise.all([ask({ cmd: "meta" }), ...["matrix.json", "images.json"].map(f => fetch(f).then(r => r.json()))]);
+  [meta, all_, pics] = await Promise.all([ask({ cmd: "meta" }), ...["matrix.json", "images.json"].map(f => fetch(f).then(r => r.json()))]);
   setImages(pics);
   const pool = document.createElement("datalist"); pool.id = "pool";
   pool.innerHTML = Object.keys(meta.cards).filter(n => meta.pool.includes(n) || meta.decks.some(d => d.cards[n])).sort().map(n => `<option value="${esc(n)}">`).join("");
   document.body.append(pool);
   const h = location.hash.match(/^#(\w+)-(\w+)-(\d+)(-play)?$/);
   if (h && deck(h[1]) && deck(h[2])) { sides[0].slug = h[1]; sides[1].slug = h[2]; $("#seed").value = h[3]; }
-  drawMatrix(); drawCompare(); drawSides();
+  if (h && deck(h[1])) format = deck(h[1]).format; else if (FORMATS[location.hash.slice(1)]) setFormat(location.hash.slice(1));
+  drawAll();
   if (h) await (h[4] ? sit() : watch());
 } catch (e) { $("#matrix-sub").textContent = "The page could not start: " + e.message; }

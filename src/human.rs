@@ -206,6 +206,7 @@ impl Game {
                 let mut how = vec![place(f).to_string()];
                 if d.cost.x > 0 { how.push(format!("X = {x}")) }
                 else if d.r.chapters.len() > 1 { how.push(format!("from chapter {x}")) }
+                if d.r.life_cost.is_some() && x == LIFE { how.push(format!("for {} life", d.r.life_cost.as_ref().unwrap().n)) }
                 if d.r.buyback.is_some() && x == BUYBACK { how.push("with buyback".into()) }
                 how.retain(|s| !s.is_empty());
                 let cost = self.cast_cost(p, c, f, if d.cost.x > 0 { x } else { 0 }, a).mv();
@@ -228,6 +229,7 @@ impl Game {
                 let how = if lines.len() == d.r.act.len() { lines[k as usize].to_string() } else if let Some(n) = ab.loyalty { format!("{n:+}") } else if d.r.act.len() > 1 { format!("ability {}", k + 1) } else { String::new() };
                 json!({"kind": "use", "card": d.name, "from": id, "how": how, "cost": ab.cost.mv()})
             }
+            Action::Repeat(id, k, _) => self.tell_act(p, Action::Ability(id, k)),
             Action::GyAbility(k, _) => json!({"kind": "use", "card": nm(Some(self.pl[p as usize].gy[k])), "how": "in the graveyard"}),
             Action::Equip(e, t) => {
                 let d = self.def(self.bf[self.idx(e).unwrap()].card);
@@ -257,15 +259,17 @@ impl Game {
                 for (id, at) in v {
                     if can.contains(&id) && (at == q || (walker && at == q + PW)) && out.iter().all(|o| o.0 != id) { out.push((id, at)) }
                 }
+                self.force(&mut out);
                 out
             }
-            Some(_) => vec![],
+            Some(_) => { let mut o = vec![]; self.force(&mut o); o }
             None => {
+                let must: Vec<u32> = self.bf.iter().filter(|m| m.kw & MUST_ATTACK != 0 && self.can_attack(m)).map(|m| m.id).collect();
                 let mut g = self.shallow();
                 g.mc = None;
                 g.hidden = true;
                 let hint = g.choose_attacks();
-                self.halt(json!({"ask": "attack", "can": can, "player": q, "walker": walker.then_some(q + PW), "hint": hint}));
+                self.halt(json!({"ask": "attack", "can": can, "must": must, "player": q, "walker": walker.then_some(q + PW), "hint": hint}));
                 vec![]
             }
         }
@@ -284,7 +288,7 @@ impl Game {
                 for b in blocks.iter_mut().filter(|b| b.1 == q) {
                     let ok = &attackers.iter().find(|a| a.0 == b.0).unwrap().1;
                     for &(x, a) in &v { if a == b.0 && ok.contains(&x) && !used.contains(&x) { b.2.push(x); used.push(x) } }
-                    if self.idx(b.0).map_or(false, |i| self.bf[i].kw & MENACE != 0) && b.2.len() < 2 { b.2.clear() }
+                    if self.idx(b.0).map_or(false, |i| b.2.len() < blockers_needed(self.bf[i].kw)) { b.2.clear() }
                 }
             }
             Some(_) => {}
@@ -292,8 +296,21 @@ impl Game {
                 let mut b = blocks.to_vec();
                 self.choose_blocks(q, &mut b);
                 let hint: Vec<(u32, u32)> = b.iter().filter(|b| b.1 == q).flat_map(|b| b.2.iter().map(|&x| (x, b.0))).collect();
-                let menace: Vec<u32> = attackers.iter().map(|a| a.0).filter(|&a| self.idx(a).map_or(false, |i| self.bf[i].kw & MENACE != 0)).collect();
-                self.halt(json!({"ask": "block", "attackers": attackers, "menace": menace, "hint": hint}));
+                let menace: Vec<(u32, usize)> = attackers.iter().map(|a| (a.0, self.idx(a.0).map_or(1, |i| blockers_needed(self.bf[i].kw)))).filter(|a| a.1 > 1).collect();
+                // why some creature of theirs can't be blocked by some of yours, and what can still be cast after blocks
+                let why: Vec<(u32, &str)> = attackers.iter().filter_map(|a| {
+                    let kw = self.bf[self.idx(a.0)?].kw;
+                    let w = if kw & UNBLOCKABLE != 0 { "can't be blocked" } else if kw & SHADOW != 0 { "has shadow: only shadow blocks it" }
+                        else if kw & FLYING != 0 { "has flying: only flying or reach blocks it" } else if kw >> PROT & 31 != 0 { "has protection from a colour" } else { return None };
+                    Some((a.0, w))
+                }).collect();
+                let mut later: Vec<&str> = self.pl[q as usize].hand.iter().filter(|&&c| {
+                    let d = self.def(c);
+                    d.types & INSTANT != 0 && d.r.combat && self.can_pay(q, &self.spell_cost(q, c, From::Hand(0), 0), Some(&self.card_view(c, q)), 0)
+                }).map(|&c| self.def(c).name.as_str()).collect();
+                later.sort();
+                later.dedup();
+                self.halt(json!({"ask": "block", "attackers": attackers, "menace": menace, "why": why, "later": later, "hint": hint}));
             }
         }
     }

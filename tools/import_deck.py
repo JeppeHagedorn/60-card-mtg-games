@@ -9,7 +9,7 @@ import argparse, json, pathlib, re, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser()
-ap.add_argument("slug"); ap.add_argument("--name", default=""); ap.add_argument("--tribe", default="")
+ap.add_argument("slug"); ap.add_argument("--name", default=""); ap.add_argument("--tribe", default=""); ap.add_argument("--format", default="", help="the tab on the page: pauper, ... (default: beginner decks)")
 a = ap.parse_args()
 main, side = {}, {}
 into = main
@@ -45,6 +45,8 @@ for c in faces:  # a double-faced card is two entries; the mapping's "back" join
                          colors="".join(c.get("color_indicator", [])) or None).items() if v is not None}
 assert found == set(names), found ^ set(names)
 deck = dict(name=a.name or a.slug, tribe=a.tribe, cards=dict(sorted(main.items())))
+if a.format:
+    deck["format"] = a.format
 if side:
     deck["sideboard"] = dict(sorted(side.items()))
 (ROOT / f"data/decks/{a.slug}.json").write_text(json.dumps(deck, indent=1, ensure_ascii=False) + "\n")

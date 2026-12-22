@@ -1,0 +1,26 @@
+4 Barren Moor
+1 Bojuka Bog
+2 Cast Down
+4 Chittering Rats
+4 Cuombajj Witches
+4 Dauthi Slayer
+4 Defile
+4 Duress
+4 Gray Merchant of Asphodel
+2 Night's Whisper
+1 Nihil Spellbomb
+1 Oubliette
+2 Pestilence
+4 Sign in Blood
+2 Snuff Out
+1 Soul-Guide Lantern
+14 Swamp
+2 Troll of Khazad-dûm
+
+SIDEBOARD:
+1 Bojuka Bog
+4 Choking Sands
+4 Divest
+3 Shade's Form
+1 Soul-Guide Lantern
+2 Tithing Blade

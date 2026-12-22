@@ -17,7 +17,7 @@ const CARDS: &str = include_str!("../data/cards.json");
 const POOL: &str = include_str!("../data/pool.json");
 const MULLIGANS: &str = include_str!("../data/mulligans.json");
 macro_rules! decks { ($($s:literal),*) => { [$(($s, include_str!(concat!("../data/decks/", $s, ".json")))),*] } }
-pub const DECKS: [(&str, &str); 14] = decks!["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "white2", "white3", "black2", "blue2", "bant2"];
+pub const DECKS: [(&str, &str); 17] = decks!["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "white2", "white3", "black2", "blue2", "bant2", "bant3", "ptron", "pblack"];
 
 impl Game {
     /// Keeps the table for the replay; copies made to try something have no log and skip this.
@@ -197,7 +197,7 @@ fn meta() -> Result<Value, String> {
                 cards.insert(n, c);
             }
         }
-        decks.push(json!({"slug": slug, "name": d["name"], "cards": d["cards"]}));
+        decks.push(json!({"slug": slug, "name": d["name"], "format": d["format"].as_str().unwrap_or("beginner"), "cards": d["cards"], "sideboard": d["sideboard"]}));
     }
     // more cards to edit decks with
     let pool = parse(POOL)?;
