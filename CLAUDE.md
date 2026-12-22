@@ -8,5 +8,8 @@
   and must not see an opponent's counterspell.
 - Pilot changes: measure them on thousands of games, in mirrors (`--flat`, `--life-a` are the pattern) or against the
   previous binary on the same seeds. Read games with `watch` first: that is how most pilot bugs were found.
-- Tried without gain: a penalty for having less mana than the hand needs; other life weights than 4.2.
+- Tried without gain: a penalty for having less mana than the hand needs; other life weights than 4.2; valuing Hedron
+  Alignment's zones or Jalum Tome more (Blue loses more: it must first survive).
+- The page: `tools/build_site.sh` after any change to `src/` or `data/`, then check it in a browser. New deck: also add it to
+  `DECKS` in `src/web.rs` and to `docs/matrix.json`.
 - The engine comes from edh-pod-sim (commit 0cc0dd8) and has diverged; Lathliss stays as a regression test of the shared rules.

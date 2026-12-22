@@ -3,6 +3,8 @@
 Simulates duels between 60-card Magic decks, to see how a set of beginner decks fares against each other.
 Written in Rust; the engine is adapted from a Commander pod simulator.
 
+**[Try it in the browser](https://jeppehagedorn.github.io/60-card-mtg-games/)**: run matchups, edit the decks, step through games.
+
 | slug | deck | cards approximated / different cards |
 |---|---|---|
 | `green` | #1 ramp | 2 / 13 |
@@ -25,6 +27,10 @@ target/release/duelsim watch blue,white --seed 5                   # one game, p
 target/release/duelsim cards bant                                  # what is exact and what is approximated
 cargo test --release
 ```
+The web page is in `docs/` (plain HTML and JavaScript). `tools/build_site.sh` compiles the engine for it, `docs/engine.wasm`,
+with the cards and decks inside: run it after changing the engine, a card or a deck. To look at it locally:
+`python3 -m http.server -d docs`. `docs/matrix.json` holds the results shown there.
+
 Both decks are on the play equally often. The same seed always gives the same game.
 
 Add a deck: put the list in `data/lists/SLUG.txt`, run `python3 tools/import_deck.py SLUG --name "..."` (card facts from
@@ -68,7 +74,7 @@ With it Golgari and Izzet gain about 12 points and White and Black lose 6-8, but
 - `data/oracle.json`: card facts. `data/cards.json`: what each card does, as data; `note` says where that differs from the
   real card. Keywords and basic lands are read from the oracle text.
 - `src/db.rs` parses both (an unknown word is an error; its enums are the vocabulary), `src/game.rs` has the rules,
-  `src/combo.rs` the loops, `src/pilot.rs` the decisions.
+  `src/combo.rs` the loops and how close a deck is to one, `src/web.rs` the web page's interface, `src/pilot.rs` the decisions.
 - The pilot has no deck-specific code. It tries each legal play on a copy of the game and keeps the best score (board,
   mana, cards, life, minus the opponent's and the damage it is exposed to). Copies draw random cards, so it sees neither
   the library order nor the opponent's hand.
@@ -78,5 +84,6 @@ With it Golgari and Izzet gain about 12 points and White and Black lose 6-8, but
 ## What it leaves out
 - No full stack: a spell can be countered once, then resolves. Nothing is cast in response to removal.
 - Instants are cast in your own main phase, as combat tricks after blocks, as counterspells, or at the opponent's end step.
-- The pilot looks only one play ahead. It doesn't plan towards a combo or play around cards, and it never bluffs.
+- The pilot looks only one play ahead. It values the pieces of a combo by how close they are to working (Bant's untap
+  loops, Hedron Alignment), but doesn't plan several turns, play around cards or bluff.
 - Single games only, no sideboarding.

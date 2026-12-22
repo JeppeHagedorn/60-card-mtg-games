@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nine beginner decks, simulated</title>
+<meta name="description" content="Nine 60-card Magic beginner decks played against each other by a simulator that runs in your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='2' y='1' width='8' height='12' rx='1.5' fill='%23257de0'/><rect x='6' y='3' width='8' height='12' rx='1.5' fill='%23f47230'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Nine beginner decks, simulated</h1>
+  <p>Which 60-card deck beats which, according to an engine that plays whole games of Magic. It runs in your browser: try a matchup, change a deck, or step through a game.</p>
+</header>
+<main>
+  <section aria-labelledby="h-matrix">
+    <div class="head">
+      <h2 id="h-matrix">Every deck against every other</h2>
+      <div class="seg" role="group" aria-label="Pilot" id="pilot-seg"></div>
+    </div>
+    <p class="sub" id="matrix-sub"></p>
+    <div class="scroll"><table id="matrix"></table></div>
+    <div class="legend" aria-hidden="true"><span>row deck loses</span><i class="ramp"></i><span>row deck wins</span></div>
+  </section>
+
+  <section aria-labelledby="h-play" id="play">
+    <h2 id="h-play">Try a matchup</h2>
+    <div class="sides">
+      <div class="side a" data-side="0"></div>
+      <div class="side b" data-side="1"></div>
+    </div>
+    <div class="controls">
+      <label>Games <select id="games"><option>200</option><option selected>1000</option><option>5000</option></select></label>
+      <label>Pilot <select id="pilot"><option value="0">Fast: looks one play ahead</option><option value="16">Strong: plays ahead, slow</option></select></label>
+      <button class="primary" id="run">Play the games</button>
+      <button id="stop" hidden>Stop</button>
+      <span id="status" role="status"></span>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <section aria-labelledby="h-watch" id="watch">
+    <h2 id="h-watch">Watch a game</h2>
+    <div class="controls">
+      <label>Game number <input id="seed" type="number" min="1" max="999999" value="4"></label>
+      <button class="primary" id="load">Watch</button>
+      <button id="random">Random game</button>
+      <span id="wstatus" role="status"></span>
+    </div>
+    <div id="replay" hidden>
+      <div class="player">
+        <button id="prevt" aria-label="Previous turn">« turn</button><button id="prev" aria-label="Previous play">‹ play</button>
+        <input id="pos" type="range" min="0" value="0" aria-label="Position in the game">
+        <button id="next" aria-label="Next play">play ›</button><button id="nextt" aria-label="Next turn">turn »</button>
+      </div>
+      <div class="stage"><div id="board"></div><div class="logbox"><h3 id="turnname"></h3><ol id="log"></ol></div></div>
+      <figure id="life"></figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-about">
+    <h2 id="h-about">How far to trust this</h2>
+    <p>The numbers show how the decks do <em>in the hands of this engine</em>. The fast pilot tries each legal play and keeps the best position. The strong one also plays the likely options out a couple of rounds. Neither plans like a person, so straightforward attacking decks are flattered and combo decks do better in good hands than here.</p>
+    <p>Some cards are simplified; click a card to see how. Nobody casts anything in response to removal, and there is no sideboarding. <a href="https://github.com/JeppeHagedorn/60-card-mtg-games">Source, rules and tests on GitHub</a>.</p>
+  </section>
+</main>
+<footer>Unofficial fan content, not approved or endorsed by Wizards of the Coast. Card names and text are property of Wizards of the Coast. Card data from Scryfall.</footer>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="card"></dialog>
+<script src="app.js" type="module"></script>
+</body>
+</html>
