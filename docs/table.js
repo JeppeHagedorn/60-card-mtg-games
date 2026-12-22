@@ -147,6 +147,7 @@ export class Table {
       const m = e.m;
       c.classList.toggle("down", !e.face);
       c.classList.toggle("attacking", !!m?.attacking); c.classList.toggle("blocking", m?.blocking != null);
+      c.classList.toggle("tucked", e.zone === "gy" && z.W < 560);
       c.classList.toggle("tapped", !!m?.tapped); c.classList.toggle("sick", !!(m && m.kind === "creature" && m.sick && f.active === m.ctrl));
       c.style.setProperty("--s", `var(--${e.k ? "b" : "a"})`);
       const pt = m?.kind === "creature" ? `${m.p}/${m.t}` : m?.kind === "planeswalker" ? m.charge : "";

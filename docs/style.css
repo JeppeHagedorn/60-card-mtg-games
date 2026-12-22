@@ -134,6 +134,7 @@ svg text { fill: var(--ink2); font: 12px system-ui, sans-serif; }
 .attacking .front, .blocking .front, .casting .front { box-shadow: 0 0 0 3px var(--s), 0 6px 18px #000b; } .attacking .front img { filter: none; }
 .casting .front { box-shadow: 0 0 0 3px var(--s), 0 14px 50px #000d; }
 .mc[data-zone] .pt { background: #0009; color: #fff; right: 50%; translate: 50% 0; bottom: 6%; }
+.mc.tucked[data-zone] .pt { right: auto; left: 3%; translate: none; }
 @media (hover: hover) { .mc[data-card]:hover .front, .mc[data-zone=gy]:hover .front { outline: 3px solid #fff; } }
 .info { position: absolute; z-index: 5000; color: #fff; display: grid; grid-template-columns: auto 1fr; align-content: center; gap: 0 12px; pointer-events: none; }
 .info .hp { grid-row: 1 / 3; font-size: clamp(2rem, 5.2vh, 3.3rem); font-weight: 800; line-height: 1; align-self: center; font-variant-numeric: tabular-nums; border-bottom: 4px solid var(--s); }

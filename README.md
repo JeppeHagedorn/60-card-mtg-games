@@ -93,7 +93,21 @@ Default pilot, 3,000 games per pair (±1.8 points):
 | izzet | 32 | 46 | 37 | 45 | 36 | 56 | 45 | - | 59 | 44 |
 | bant2 | 46 | 52 | 42 | 34 | 38 | 33 | 46 | 41 | - | 41 |
 
-With the original Black instead, Black averages 63; with `white2`, White averages 58 (against the original Black).
+The same with Monte Carlo on both sides, 300 games per pair (±6 points):
+
+| | green | red | white3 | black2 | blue2 | golgari | orzhov | izzet | bant2 | mean |
+|---|---|---|---|---|---|---|---|---|---|---|
+| green | - | 53 | 51 | 35 | 47 | 42 | 44 | 61 | 51 | 48 |
+| red | 47 | - | 56 | 46 | 59 | 55 | 44 | 49 | 51 | 51 |
+| white3 | 49 | 44 | - | 51 | 51 | 46 | 44 | 58 | 51 | 49 |
+| black2 | 65 | 54 | 49 | - | 49 | 48 | 30 | 44 | 63 | 50 |
+| blue2 | 53 | 41 | 49 | 51 | - | 37 | 42 | 55 | 55 | 48 |
+| golgari | 58 | 45 | 54 | 52 | 63 | - | 59 | 55 | 74 | 57 |
+| orzhov | 56 | 56 | 56 | 70 | 58 | 41 | - | 50 | 50 | 55 |
+| izzet | 39 | 51 | 42 | 56 | 45 | 45 | 50 | - | 67 | 49 |
+| bant2 | 49 | 49 | 49 | 37 | 45 | 26 | 50 | 33 | - | 42 |
+
+With the default pilot and the original Black instead, Black averages 63; with `white2`, White averages 58 (against the original Black).
 `data/pool.json` lists more cards from the maybeboards that are described and can be tried on the web page.
 
 ## How it works
