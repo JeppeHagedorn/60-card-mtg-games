@@ -86,6 +86,46 @@ impl Game {
             (n >= 2 && mask >> c & 1 == 1 && !a.sac && !a.uncounter).then_some(if a.both { mask & !(1 << c) } else { mask })
         })
     }
+    /// How good a permanent is as the mana source of the untap loop: 0 (useless) to 1 (ready).
+    fn engine(&self, i: usize) -> f32 {
+        let m = &self.bf[i];
+        let r = &self.def(m.card).r;
+        if r.mana.iter().any(|a| a.both) { return if m.awake { 1.0 } else { 0.0 } }
+        match r.mana.iter().find_map(|a| a.count.as_ref()) {
+            Some(k) => if self.num(k, &self.ctx(m.ctrl, self.view(i))) >= 2 { 1.0 } else { 0.75 },
+            None => 0.0,
+        }
+    }
+    /// How close p is to unbounded mana and a use for it, as a share of the settings' `plan`: the product of
+    /// the source, the Aura and an outlet, each by where it is (in play, in hand, still to be drawn).
+    pub fn combo_plan(&self, p: u8) -> f32 {
+        if !self.deck(p).loops { return 0.0 }
+        let q = &self.pl[p as usize];
+        let held = |f: &dyn Fn(&Card) -> bool| q.hand.iter().filter(|&&c| f(self.def(c))).count();
+        let mine = |f: &dyn Fn(&Card) -> bool| self.bf.iter().filter(|m| m.ctrl == p && f(self.def(m.card))).count();
+        let double = |d: &Card| d.types & LAND != 0 && d.r.mana.iter().any(|a| a.both);
+        let wakes = |d: &Card| d.types & CREATURE != 0 && d.r.trig.iter().any(|t| t.fx.iter().any(|f| matches!(f, Fx::Choose { of } if of.iter().flatten().any(|f| matches!(f, Fx::Awaken)))));
+        let mut e = (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p).map(|i| self.engine(i)).fold(0.15, f32::max);
+        if held(&|d| d.types & CREATURE != 0 && d.r.mana.iter().any(|a| a.count.is_some())) > 0 { e = e.max(0.5) }
+        if held(&wakes) > 0 { if mine(&double) > 0 { e = e.max(0.5) } else if held(&double) > 0 { e = e.max(0.4) } }
+        let auras = held(&|d| d.r.untaps.is_some());
+        let on = self.untapper(p).is_some();
+        // on a source that cannot tap yet the Aura is only exposed
+        let ready = self.untapper(p).map_or(false, |(i, _)| !self.bf[i].sick || self.bf[i].kw & HASTE != 0);
+        let f = if on && ready { 1.0 } else if on { 0.6 } else if auras > 0 { 0.7 } else { 0.15 };
+        let mut o = mine(&|d| d.r.toughness_dmg) as f32 + 0.7 * held(&|d| d.r.toughness_dmg || d.r.buyback.is_some()) as f32
+            + 0.5 * held(&|d| d.cost.x > 0) as f32;
+        if auras > on as usize && (0..self.bf.len()).any(|i| self.bf[i].ctrl == p && self.mills(i)) { o += 0.7 }
+        self.set.plan * e * f * (0.6 + 0.4 * o.min(1.0))
+    }
+    /// What losing this creature would cost the plan.
+    pub fn plan_loss(&self, i: usize) -> f32 {
+        let p = self.bf[i].ctrl;
+        if !self.deck(p).loops { return 0.0 }
+        let e = self.engine(i);
+        if e == 0.0 || (0..self.bf.len()).any(|j| j != i && self.bf[j].ctrl == p && self.engine(j) >= e && !self.bf.iter().any(|a| a.attached == self.bf[i].id && self.def(a.card).r.untaps.is_some())) { return 0.0 }
+        0.7 * self.combo_plan(p)
+    }
     /// A creature that taps to mill opponents.
     pub fn mills(&self, i: usize) -> bool {
         self.def(self.bf[i].card).r.act.iter().any(|a| a.tap && matches!(a.fx[..], [Fx::Mill { who: Sel::Opps, .. }]))

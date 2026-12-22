@@ -3,15 +3,7 @@
 //!   duelsim run DECK,DECK [-n GAMES] [--seed S] [--mc SEATS] [--rollouts R] [--rounds K] [--focus F] [--greedy SEATS]
 //!   duelsim watch DECK,DECK [--seed S] [...]     one game, play by play
 //!   duelsim cards DECK[,DECK...]                          mapping report
-mod combo;
-mod db;
-mod game;
-mod pilot;
-#[cfg(test)]
-mod tests;
-use db::*;
-use game::*;
-use pilot::Mc;
+use duelsim::{db::*, game::*, pilot::Mc};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 fn main() {
@@ -39,7 +31,7 @@ fn real_main() -> Result<(), String> {
     if cmd == "matrix" { return matrix(db, &slugs, &names, num("-n", "1000")? as u64, num("--seed", "1")? as u64, num("--mc", "0")? as u32, num("--life", "4.2")? as f32) }
     if !(2..=4).contains(&names.len()) { return Err("2 to 4 decks".into()) }
     let decks: Vec<usize> = names.iter().map(|n| slugs.iter().position(|s| s == n).unwrap()).collect();
-    let set: &'static Settings = Box::leak(Box::new(Settings { focus: num("--focus", "1.5")? as f32, life_w: num("--life", "4.2")? as f32, max_turns: 200 }));
+    let set: &'static Settings = Box::leak(Box::new(Settings { focus: num("--focus", "1.5")? as f32, life_w: num("--life", "4.2")? as f32, plan: num("--plan", "25")? as f32, hold: num("--hold", "2.5")? as f32, wish: num("--wish", "1")? as f32, max_turns: 200 }));
     let mask = |k: &str| -> Result<u8, String> {
         Ok(opt(k, "").split(',').filter(|s| !s.is_empty())
             .map(|s| s.parse::<u8>().ok().filter(|n| (1..=4).contains(n)).ok_or(format!("{k}: seats 1-4, e.g. 1,3")))
@@ -143,7 +135,7 @@ fn report(db: &Db) -> Result<(), String> {
 
 /// Win % of the row deck against the column deck; both are on the play equally often.
 fn matrix(db: &'static Db, slugs: &[String], names: &[String], n: u64, seed: u64, mc: u32, life_w: f32) -> Result<(), String> {
-    let set: &'static Settings = Box::leak(Box::new(Settings { focus: 1.5, life_w, max_turns: 200 }));
+    let set: &'static Settings = Box::leak(Box::new(Settings { life_w, ..Default::default() }));
     let id: Vec<usize> = names.iter().map(|x| slugs.iter().position(|s| s == x).unwrap()).collect();
     let k = id.len();
     let jobs: Vec<(usize, usize, u64)> = (0..k).flat_map(|a| (a + 1..k).flat_map(move |b| (0..n).map(move |i| (a, b, i)))).collect();

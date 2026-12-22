@@ -15,7 +15,7 @@ fn db60() -> &'static Db {
 }
 fn set() -> &'static Settings {
     static S: OnceLock<Settings> = OnceLock::new();
-    S.get_or_init(|| Settings { focus: 1.5, life_w: 4.2, max_turns: 200 })
+    S.get_or_init(|| Settings::default())
 }
 struct T(Game);
 impl T {
@@ -1008,4 +1008,26 @@ fn sixty_cards_stay_sixty() {
             }
         }
     }
+}
+
+#[test]
+fn the_web_interface_plays_the_same_games() {
+    use serde_json::Value;
+    let ask = |q: &str| serde_json::from_str::<Value>(&crate::web::answer(q)).unwrap();
+    let m = ask(r#"{"cmd": "meta"}"#);
+    assert_eq!(m["decks"].as_array().unwrap().len(), 9);
+    let r = ask(r#"{"cmd": "run", "decks": ["green", "red"], "seed": 1, "n": 20}"#);
+    assert_eq!(r["wins"][0].as_u64().unwrap() + r["wins"][1].as_u64().unwrap() + r["open"].as_u64().unwrap(), 20);
+    // the same deck as a list of cards gives the same games
+    let list = m["decks"][0]["cards"].to_string();
+    assert_eq!(r, ask(&format!(r#"{{"cmd": "run", "decks": [{{"cards": {list}}}, "red"], "seed": 1, "n": 20}}"#)));
+    // each replay ends as in the statistics
+    let mut won = 0;
+    for s in 1..=20 {
+        let w = ask(&format!(r#"{{"cmd": "watch", "decks": ["green", "red"], "seed": {s}}}"#));
+        assert!(w["frames"].as_array().unwrap().len() > 10);
+        if w["winner"].as_u64() == Some(if w["first"] == true { 0 } else { 1 }) { won += 1 }
+    }
+    assert_eq!(won, r["wins"][0].as_u64().unwrap());
+    assert!(ask(r#"{"cmd": "run", "decks": [{"cards": {"Forest": 3}}, "red"]}"#)["error"].is_string());
 }

@@ -123,7 +123,7 @@ impl Game {
                 continue;
             }
             if let (Some(u), Some(j)) = (&d.r.untaps, self.idx(m.attached)) {
-                if self.profit(p, j, u).is_some() { loops = 8.0 } else if self.mills(j) && self.bf[j].ctrl == p { mills = if q.infinite { 6.0 } else { 1.0 } }
+                if self.profit(p, j, u).is_some() { loops = if self.bf[j].sick && self.bf[j].kw & HASTE == 0 { 2.0 } else { 8.0 } } else if self.mills(j) && self.bf[j].ctrl == p { mills = if q.infinite { 6.0 } else { 1.0 } }
             }
             if d.types & LAND != 0 { lands += 1 }
             v += if self.ty(&self.bf[i]) & CREATURE != 0 { self.creature_value(i) } else if d.token { 1.0 } else { d.engine };
@@ -131,7 +131,7 @@ impl Game {
             if m.hidden.is_some() { v += 1.5 }
         }
         v += 2.2 * mana.min(8) as f32 + 0.7 * (mana - 8).max(0) as f32;
-        v += loops + mills;
+        v += loops + mills + self.combo_plan(p);
         let mut seen = lands;
         for (k, &c) in q.hand.iter().enumerate() {
             let w = self.hand_value(p, c, seen, mana);
@@ -152,9 +152,9 @@ impl Game {
             if q.land_drops > 0 && q.hand.iter().any(|&c| self.def(c).types & LAND != 0) { v += 0.8 }
             // mana held back for a counterspell
             let ready = |&c: &CardId| self.def(c).r.spell.iter().any(|f| matches!(f, Fx::Counter { .. })) && self.can_pay(p, &self.def(c).cost, None, 0);
-            if q.hand.iter().any(ready) { v += 0.8 }
+            if q.hand.iter().any(ready) { v += self.set.hold }
         }
-        if let Some(w) = self.deck(p).wish { v += [0.0, 0.5, 2.0, 5.0, 12.0][self.zones(p, w)] }
+        if let Some(w) = self.deck(p).wish { v += self.set.wish * [0.0, 0.5, 2.0, 5.0, 12.0][self.zones(p, w)] }
         // running out of cards
         v -= 0.1 * (30 - q.library.len() as i32).max(0) as f32;
         if q.library.is_empty() { v *= 0.1 }
@@ -232,6 +232,13 @@ impl Game {
         if d.types & LAND != 0 { return if lands < 3 { 3.0 } else if lands < 5 { 1.8 } else if lands < 7 { 0.9 } else { 0.3 } }
         let mut v = self.hand_value(p, c, lands, lands.max(3)) + 0.05 * d.mv as f32;
         if d.r.all_zones && !q.hand.contains(&c) { v += 1.5 }
+        if self.deck(p).loops {
+            // the missing half of the loop
+            let has = |f: &dyn Fn(&Card) -> bool| q.hand.iter().any(|&c| f(self.def(c))) || self.bf.iter().any(|m| m.ctrl == p && f(self.def(m.card)));
+            let aura = |d: &Card| d.r.untaps.is_some();
+            let source = |d: &Card| d.types & CREATURE != 0 && d.r.mana.iter().any(|a| a.count.is_some());
+            if aura(d) && !has(&aura) || source(d) && !has(&source) { v += 1.5 }
+        }
         v
     }
     /// Which of these goes to the graveyard (Moment of Truth): one that does something there, or the worst.
@@ -576,6 +583,7 @@ impl Game {
             if let Some(f) = self.pick_land(p) {
                 if !self.from_card(p, f).map_or(false, |c| self.returns_land(c)) {
                     self.act(p, Action::Land(f));
+                    self.frame();
                     continue;
                 }
                 late = Some(Action::Land(f));
@@ -584,6 +592,7 @@ impl Game {
             if acts.is_empty() {
                 let Some(l) = late else { return };
                 self.act(p, l);
+                self.frame();
                 continue;
             }
             let r = self.ranked(p, acts);
@@ -596,6 +605,7 @@ impl Game {
                 (Action::Pass, Some(l)) => self.act(p, l),
                 _ => self.act(p, a),
             }
+            self.frame();
         }
     }
     fn returns_land(&self, c: CardId) -> bool {
@@ -610,7 +620,8 @@ impl Game {
                 match r.first() {
                     Some(&(v, a)) if v > EPS => {
                         say!(self, " {} at the end of the turn:", self.name(p));
-                        self.act(p, a)
+                        self.act(p, a);
+                        self.frame()
                     }
                     _ => break,
                 }
@@ -703,6 +714,7 @@ impl Game {
         // ten poison is twenty life
         let mut life = self.pl[q as usize].life;
         if blocks.iter().any(|b| b.1 == q && self.idx(b.0).map_or(false, |i| self.bf[i].kw & INFECT != 0)) { life = life.min(2 * (10 - self.pl[q as usize].poison)) }
+        let lose = |i: usize| self.creature_value(i) + self.plan_loss(i);
         let hit = |m: &Perm| m.p.max(0) * if m.kw & DOUBLE != 0 { 2 } else { 1 };
         let hurt = |m: &Perm| if m.at_pw != 0 { 0 } else { hit(m) * if m.kw & INFECT != 0 { 2 } else { 1 } };
         let mut order: Vec<usize> = (0..blocks.len()).filter(|&k| blocks[k].1 == q).collect();
@@ -725,7 +737,7 @@ impl Game {
                 for &b in &free {
                     let m = &self.bf[b];
                     if !self.can_block(m, a.kw) { continue }
-                    let v = saved + if kills(m, a) { av } else { 0.0 } - if kills(a, m) { self.creature_value(b) + 0.3 } else { 0.0 };
+                    let v = saved + if kills(m, a) { av } else { 0.0 } - if kills(a, m) { lose(b) + 0.3 } else { 0.0 };
                     if v > 0.0 && best.as_ref().map_or(true, |x| v > x.0) { best = Some((v, vec![b])) }
                 }
             }
@@ -736,7 +748,7 @@ impl Game {
                         if !self.can_block(x, a.kw) || !self.can_block(y, a.kw) || a.kw & INDESTRUCTIBLE != 0 { continue }
                         let dead = x.p + y.p >= a.t - a.dmg || (x.kw | y.kw) & DEATHTOUCH != 0;
                         if !dead && a.kw & MENACE == 0 { continue }
-                        let (vx, vy) = (self.creature_value(b) + 0.3, self.creature_value(c) + 0.3);
+                        let (vx, vy) = (lose(b) + 0.3, lose(c) + 0.3);
                         let loss = if a.kw & DEATHTOUCH != 0 && a.p >= 2 || hit(a) >= x.t + y.t { vx + vy }
                             else if hit(a) >= x.t.min(y.t) { (if a.p >= x.t { vx } else { 0.0 }).max(if a.p >= y.t { vy } else { 0.0 }) } else { 0.0 };
                         let v = saved + if dead { av } else { 0.0 } - loss;
@@ -757,7 +769,7 @@ impl Game {
                 let a = &self.bf[self.idx(blocks[k].0).unwrap()];
                 let need = if a.kw & MENACE != 0 { 2 } else { 1 };
                 let mut can: Vec<usize> = free.iter().copied().filter(|&b| self.can_block(&self.bf[b], a.kw)).collect();
-                can.sort_by(|&x, &y| self.creature_value(x).total_cmp(&self.creature_value(y)));
+                can.sort_by(|&x, &y| lose(x).total_cmp(&lose(y)));
                 if can.len() < need { continue }
                 can.truncate(need);
                 incoming -= if a.kw & TRAMPLE != 0 { can.iter().map(|&b| self.bf[b].t).sum::<i32>().min(hurt(a)) } else { hurt(a) };

@@ -215,7 +215,18 @@ pub struct Settings {
     pub focus: f32,
     /// 60-card games: what life is worth to the pilot, 3.0 in Commander
     pub life_w: f32,
+    /// what an assembled combo is worth to the pilot; the pieces count by how close they are
+    pub plan: f32,
+    /// mana kept for a counterspell in hand
+    pub hold: f32,
+    /// likewise for a card wanted in every zone
+    pub wish: f32,
     pub max_turns: u32,
+}
+impl Default for Settings {
+    fn default() -> Settings {
+        Settings { focus: 1.5, life_w: 4.2, plan: 25.0, hold: 2.5, wish: 1.0, max_turns: 200 }
+    }
 }
 
 #[derive(Clone)]
@@ -236,6 +247,8 @@ pub struct Game {
     pub hidden: bool,
     queue: Vec<Pending>,
     pub log: Option<Vec<String>>,
+    /// with a log: the table after each play (and how many lines the log had)
+    pub frames: Vec<(usize, serde_json::Value)>,
     pub stats: Stats,
     pub mc: Option<crate::pilot::Mc>,
     pub over: bool,
@@ -307,7 +320,7 @@ impl Game {
         }).collect();
         Game {
             db, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, extra_combat: 0,
-            next_id: 1, depth: 0, hidden: false, queue: vec![], log: None, stats: Stats::default(), mc: None, over: false, passed: false,
+            next_id: 1, depth: 0, hidden: false, queue: vec![], log: None, frames: vec![], stats: Stats::default(), mc: None, over: false, passed: false,
             aim: 0, fizzled: false, looping: false, died: 0, fog: false, lw: 3.0,
         }
     }
@@ -316,7 +329,7 @@ impl Game {
         Game {
             db: self.db, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, extra_combat: self.extra_combat, next_id: self.next_id,
-            depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), log: None, stats: self.stats.clone(), mc: self.mc,
+            depth: self.depth, hidden: self.hidden, queue: self.queue.clone(), log: None, frames: vec![], stats: self.stats.clone(), mc: self.mc,
             over: self.over, passed: self.passed, aim: self.aim, fizzled: self.fizzled, looping: self.looping, died: self.died, fog: self.fog, lw: self.lw,
         }
     }
@@ -1801,6 +1814,7 @@ impl Game {
                 self.settle();
             }
         }
+        self.frame();
     }
     pub fn end_turn(&mut self) {
         let p = self.active;
@@ -1942,6 +1956,7 @@ impl Game {
                     say!(self, "  {} blocks {}", self.def(self.bf[self.idx(k).unwrap()].card).name, self.def(self.bf[self.idx(*a).unwrap()].card).name);
                 }
             }
+            self.frame();
             self.combat_tricks(p, &blocks);
             for q in self.opps(p) { if blocks.iter().any(|b| b.1 == q) { self.combat_tricks(q, &blocks) } }
             if self.over { return }
@@ -1950,6 +1965,7 @@ impl Game {
         self.bf.retain(|m| !m.myriad);
         for m in &mut self.bf { m.attacking = None; m.at_pw = 0 }
         self.settle();
+        self.frame();
     }
     pub fn combat_damage(&mut self, blocks: &[(u32, u8, Vec<u32>)]) {
         if self.fog { return }

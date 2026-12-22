@@ -707,6 +707,8 @@ pub struct Deck {
     pub cards: Vec<CardId>,
     /// the card this deck wants in every zone (Hedron Alignment)
     pub wish: Option<CardId>,
+    /// it has a card that untaps a mana source for a loop (Freed from the Real)
+    pub loops: bool,
 }
 pub struct Db {
     pub cards: Vec<Card>,
@@ -732,14 +734,17 @@ fn text_keywords(text: &str) -> u32 {
 impl Db {
     pub fn load(root: &str, slugs: &[String]) -> Result<Db, String> {
         let read = |p: String| std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"));
-        let oracle: HashMap<String, Oracle> =
-            serde_json::from_str(&read(format!("{root}/data/oracle.json"))?).map_err(|e| e.to_string())?;
-        let map: Mapping =
-            serde_json::from_str(&read(format!("{root}/data/cards.json"))?).map_err(|e| format!("cards.json: {e}"))?;
         let mut files = vec![];
-        for s in slugs {
-            let d: DeckFile = serde_json::from_str(&read(format!("{root}/data/decks/{s}.json"))?)
-                .map_err(|e| format!("{s}: {e}"))?;
+        for s in slugs { files.push((s.clone(), read(format!("{root}/data/decks/{s}.json"))?)) }
+        Db::parse(&read(format!("{root}/data/oracle.json"))?, &read(format!("{root}/data/cards.json"))?, &files)
+    }
+    /// From the contents of the data files; `decks`: name and JSON of each deck.
+    pub fn parse(oracle: &str, map: &str, decks: &[(String, String)]) -> Result<Db, String> {
+        let oracle: HashMap<String, Oracle> = serde_json::from_str(oracle).map_err(|e| e.to_string())?;
+        let map: Mapping = serde_json::from_str(map).map_err(|e| format!("cards.json: {e}"))?;
+        let mut files = vec![];
+        for (s, text) in decks {
+            let d: DeckFile = serde_json::from_str(text).map_err(|e| format!("{s}: {e}"))?;
             files.push((s.clone(), d));
         }
         // parse every rule first: filters intern the subtypes that matter
@@ -800,7 +805,7 @@ impl Db {
                 None => cards.iter().fold(0, |a, &c: &CardId| a | db.cards[c as usize].colors),
             };
             let wish = cards.iter().copied().find(|&c: &CardId| db.cards[c as usize].r.all_zones);
-            db.decks.push(Deck { slug, commander, colors, cards, wish, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            db.decks.push(Deck { slug, commander, colors, loops: cards.iter().any(|&c| db.cards[c as usize].r.untaps.is_some()), cards, wish, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         Ok(db)
     }
