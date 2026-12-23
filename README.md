@@ -22,18 +22,18 @@ Pauper, a tab of its own on the page: two own decks and nine lists from tourname
 | slug | deck | cards approximated / different cards | win %, fast / strong pilot | list |
 |---|---|---|---|---|
 | `prally` | Red: hasty attackers | 1 / 14 | 73 / 67 | Selickij Nikita, 3rd-4th, New Year Tournament 2026, 21 Dec 2026 |
-| `pbogles` | Bogles: hexproof and Auras | 3 / 16 | 69 / 69 | QueMario, 2nd, MTGO Challenge 32, 13 Dec 2026 |
-| `pwhite` | White: weenies | 2 / 13 | 66 / 65 | Akileo, 1st, Challenger #5 (Infinity420), 21 Dec 2026 |
-| `pburn` | Burn: madness | 0 / 12 | 56 / 57 | Edoardonessi, 2nd, IPT The Event Before Christmas, 20 Dec 2026 |
-| `pelves` | Elves: mana and big creatures | 4 / 15 | 50 / 49 | Raffaele Squeglia, 1st, LPCaserta Road to Paupergeddon, 21 Dec 2026 |
+| `pbogles` | Bogles: hexproof and Auras | 3 / 16 | 69 / 70 | QueMario, 2nd, MTGO Challenge 32, 13 Dec 2026 |
+| `pwhite` | White: weenies | 2 / 13 | 66 / 66 | Akileo, 1st, Challenger #5 (Infinity420), 21 Dec 2026 |
+| `pburn` | Burn: madness | 0 / 12 | 56 / 58 | Edoardonessi, 2nd, IPT The Event Before Christmas, 20 Dec 2026 |
+| `pelves` | Elves: mana and big creatures | 4 / 15 | 50 / 50 | Raffaele Squeglia, 1st, LPCaserta Road to Paupergeddon, 21 Dec 2026 |
 | `paffinity` | Affinity: Grixis artifacts | 2 / 19 | 47 / 51 | Lorenzo Bachiorri, 1st, IPT The Event Before Christmas, 20 Dec 2026 |
 | `paltar` | Altar Tron: Retriever loop | 1 / 22 | 43 / 45 | Jakub Puzio, 1st of 1269, Paupergeddon Winter 2026, 4 Dec 2026 |
-| `pterror` | Terror: blue spells and serpents | 3 / 15 | 42 / 39 | Zinov'ev Egor, 2nd, New Year Tournament 2026, 21 Dec 2026 |
+| `pterror` | Terror: blue spells and serpents | 3 / 15 | 42 / 38 | Zinov'ev Egor, 2nd, New Year Tournament 2026, 21 Dec 2026 |
 | `pfaeries` | Faeries: blue-black control | 2 / 22 | 36 / 37 | BrentJ, 2nd, MTGO Challenge 16, 22 Dec 2026 |
 | `pblack` | Black: devotion | 3 / 18 | 36 / 38 | own list |
 | `ptron` | Tron: pingers | 3 / 22 | 31 / 31 | own list |
 
-Win %: the average against the others with the default pilot (2,000 games per pair, ±2.2 each) and with Monte Carlo (at least 350 per pair, ±5 each). Fast attackers do better here than in
+Win %: the average against the others with the default pilot (2,000 games per pair, ±2.2 each) and with Monte Carlo (1,000 per pair, ±3 each). Fast attackers do better here than in
 tournaments and the blue decks worse: the pilots look a play or a few turns ahead, which is enough to attack and not to play a reactive game.
 Faeries is among the most played decks in real life and near the bottom here. `paltar` won a tournament of 1,269 players and is below average here: against the fast decks it often dies before its loop is ready. Single games, without sideboards. Not included: the combo decks (Balustrade
 Spy, Ruby Storm), whose winning turn is a long chain that this pilot wouldn't find. `prally` has 61 cards, as registered.

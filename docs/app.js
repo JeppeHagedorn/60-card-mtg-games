@@ -1,12 +1,12 @@
-import { Table, setImages, img, artist } from "./table.js?v=11087aa3e0";
-import { Seat } from "./seat.js?v=11087aa3e0";
+import { Table, setImages, img, artist } from "./table.js?v=2c9e3067da";
+import { Seat } from "./seat.js?v=2c9e3067da";
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const pct = x => (100 * x).toFixed(0);
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 // ---- engine
-const workers = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) }, () => new Worker("worker.js?v=11087aa3e0"));
+const workers = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) }, () => new Worker("worker.js?v=2c9e3067da"));
 const waiting = new Map();
 let nextId = 1;
 for (const w of workers) {
@@ -471,7 +471,7 @@ $("#life").onclick = e => { const t = e.target.dataset?.turn; if (t != null) jum
 // ---- start
 try {
   let pics;
-  [meta, all_, pics] = await Promise.all([ask({ cmd: "meta" }), ...["matrix.json?v=11087aa3e0", "images.json?v=11087aa3e0"].map(f => fetch(f).then(r => r.json()))]);
+  [meta, all_, pics] = await Promise.all([ask({ cmd: "meta" }), ...["matrix.json?v=2c9e3067da", "images.json?v=2c9e3067da"].map(f => fetch(f).then(r => r.json()))]);
   setImages(pics);
   const pool = document.createElement("datalist"); pool.id = "pool";
   pool.innerHTML = Object.keys(meta.cards).filter(n => meta.pool.includes(n) || meta.decks.some(d => d.cards[n])).sort().map(n => `<option value="${esc(n)}">`).join("");
