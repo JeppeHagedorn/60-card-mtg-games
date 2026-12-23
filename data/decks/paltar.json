@@ -1,0 +1,39 @@
+{
+ "name": "Altar Tron: Retriever loop",
+ "tribe": "",
+ "cards": {
+  "Ashnod's Altar": 3,
+  "Blood Fountain": 1,
+  "Candy Trail": 4,
+  "Conduit Pylons": 2,
+  "Energy Refractor": 1,
+  "Eviscerator's Insight": 4,
+  "Expedition Map": 4,
+  "Forest": 2,
+  "Giant's Boulder": 4,
+  "Golem Foundry": 3,
+  "Haunted Fengraf": 1,
+  "Ichor Wellspring": 2,
+  "Malevolent Rumble": 4,
+  "Myr Kinsmith": 2,
+  "Myr Retriever": 4,
+  "Pactdoll Terror": 1,
+  "Prophetic Prism": 2,
+  "Slippery Karst": 1,
+  "Urza's Mine": 4,
+  "Urza's Power Plant": 4,
+  "Urza's Tower": 4,
+  "Weather the Storm": 3
+ },
+ "format": "pauper",
+ "source": "Jakub Puzio, 1st of 1269, Paupergeddon Winter 2026, 4 Dec 2026, via MTGTop8",
+ "sideboard": {
+  "Ancient Grudge": 2,
+  "Bramble Wurm": 3,
+  "Breath Weapon": 2,
+  "Moment's Peace": 3,
+  "Nihil Spellbomb": 2,
+  "Pilfer": 2,
+  "Weather the Storm": 1
+ }
+}

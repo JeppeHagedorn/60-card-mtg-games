@@ -15,8 +15,13 @@ pub enum Combo {
     MillOut,
     /// Whispers of the Muse with buyback and unbounded blue mana: all cards but a few.
     DrawOut,
+    /// Two Myr Retrievers and Ashnod's Altar: one is sacrificed for two mana and returns the other, which costs two.
+    /// Unbounded casts and deaths; with Golem Foundry in play unbounded colourless mana too.
+    Altar,
+    /// What the running loop is for: Pactdoll Terror drains, Golem Foundry makes an army.
+    AltarPays,
 }
-pub const ALL: [Combo; 4] = [Combo::CopyLoop, Combo::InfiniteMana, Combo::MillOut, Combo::DrawOut];
+pub const ALL: [Combo; 6] = [Combo::CopyLoop, Combo::InfiniteMana, Combo::MillOut, Combo::DrawOut, Combo::Altar, Combo::AltarPays];
 
 impl Game {
     fn castable(&self, p: u8) -> Vec<(From, CardId)> {
@@ -147,7 +152,91 @@ impl Game {
     }
     /// What the untap loop is worth to p before it runs: the settings' `plan`, less for every turn it is away, and less without a use for the mana.
     pub fn combo_plan(&self, p: u8) -> f32 { self.plan_without(p, None) }
+    /// The Altar loop's pieces: the one that sacrifices in play, the creatures in play, and those in hand or graveyard.
+    fn altar(&self, p: u8) -> Option<(usize, Vec<usize>, usize)> {
+        let (o, r) = self.deck(p).altar?;
+        let on = |c: CardId| (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.bf[i].card == c).collect::<Vec<_>>();
+        let q = &self.pl[p as usize];
+        Some((*on(o).first()?, on(r), q.hand.iter().chain(&q.gy).filter(|&&c| c == r).count()))
+    }
+    /// The Altar loop runs: everything is there.
+    pub fn altar_ready(&self, p: u8) -> bool {
+        self.altar(p).map_or(false, |(_, r, more)| !r.is_empty() && r.len() + more >= 2)
+    }
+    /// Does running the loop do p any good now? A Foundry gives Golems, and they give mana; a drain wins; storm counts the casts.
+    pub fn altar_useful(&self, p: u8) -> bool {
+        self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).role & PAYS != 0)
+            || self.pl[p as usize].hand.iter().any(|&c| self.def(c).r.storm && self.can_pay(p, &self.def(c).cost, Some(&self.card_view(c, p)), 0))
+    }
+    /// Is there something for the running loop to do, and what: the drain or the army still missing.
+    fn altar_pays(&self, p: u8) -> Option<(usize, i32)> {
+        let mine = |f: &dyn Fn(&Card) -> bool| (0..self.bf.len()).find(|&i| self.bf[i].ctrl == p && f(self.def(self.bf[i].card)));
+        if let Some(i) = mine(&|d| d.drains()) { return Some((i, 0)) }
+        let i = mine(&|d| d.foundry().is_some())?;
+        let Fx::Token { name, .. } = &self.def(self.bf[i].card).foundry()?.fx[0] else { return None };
+        let c = self.db.index[name];
+        // enough to win next turn through every blocker, and to stay alive until then
+        let need: i32 = self.opps(p).iter().map(|&o| 4 + (self.pl[o as usize].life.max(0) / self.def(c).p.max(1)).min(12)
+            + self.bf.iter().filter(|m| m.ctrl == o && self.ty(m) & CREATURE != 0).count() as i32).sum();
+        let more = need.min(24) - self.bf.iter().filter(|m| m.ctrl == p && m.card == c).count() as i32;
+        (more > 0).then_some((i, more))
+    }
+    /// The Altar loop in turns, as `combo_eta`: what is missing has to be drawn, the rest has to be paid for.
+    /// `extra`: a card to count as if in hand.
+    fn altar_eta(&self, p: u8, skip: Option<usize>, extra: Option<CardId>) -> f32 {
+        const FAR: f32 = 16.0;
+        let Some((o, r)) = self.deck(p).altar else { return FAR };
+        let q = &self.pl[p as usize];
+        // how many of each role: in play, in hand, in the library
+        let count = |v: &mut dyn Iterator<Item = CardId>| v.fold([0usize; 5], |mut n, c| {
+            let k = self.def(c).role;
+            if k != 0 { for (i, n) in n.iter_mut().enumerate() { *n += (k >> i & 1) as usize } }
+            n
+        });
+        let on = count(&mut (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && Some(i) != skip).map(|i| self.bf[i].card));
+        let held = count(&mut q.hand.iter().copied().chain(extra));
+        let lib = count(&mut q.library.iter().copied());
+        const O: usize = 0;
+        const R: usize = 1;
+        const F: usize = 2;
+        const P: usize = 3;
+        // the wait for n of k cards; the deck sees about two cards a turn
+        let wait = |k: usize, n: usize| if n == 0 { 0.0 } else if k < n { FAR } else { (n as f32 * (q.library.len() + 1) as f32 / (k + 1) as f32 / 1.8).min(FAR) };
+        let (mut need, mut waits) = (0, vec![]);
+        if on[O] == 0 { need += self.def(o).mv; if held[O] == 0 { waits.push(wait(lib[O], 1)) } }
+        // a storm spell is not the end of the game, but nearly
+        if on[P] == 0 { need += 3; if held[P] == 0 { let w = wait(lib[P], 1); waits.push(if held[4] > 0 { w.min(3.0) } else { w }) } }
+        let dead = q.gy.iter().filter(|&&c| c == r).count() + skip.map_or(false, |i| self.bf[i].card == r) as usize;
+        // one that searches for the creature
+        let find = if lib[R] > 0 { held[F] } else { 0 };
+        if on[R] == 0 { need += self.def(r).mv }
+        // two of them, one of those in play or castable
+        let lack = (2usize.saturating_sub(on[R] + held[R] + dead)).max((on[R] + held[R] == 0) as usize);
+        need += 4 * lack.min(find) as i32;
+        waits.push(wait(lib[R] + lib[F], lack.saturating_sub(find)));
+        waits.sort_by(|a, b| b.total_cmp(a));
+        let drawn = waits[0] + 0.4 * waits[1..].iter().sum::<f32>();
+        let now = self.active == p && self.phase != Phase::Combat;
+        let lands = q.hand.iter().filter(|&&c| self.def(c).types & LAND != 0).count() as f32;
+        let base: i32 = self.bf.iter().filter(|m| m.ctrl == p).map(|m| self.mana_at(m)).sum();
+        let mut sum = if now { self.mana_available(p) as f32 } else { 0.0 };
+        let (mut t, mut before) = (0.0f32, 0.0);
+        while sum < need as f32 && t < FAR {
+            before = sum;
+            t += 1.0;
+            sum += (base as f32 + t.min(lands) + 0.4 * (t - lands).max(0.0)).max(0.5);
+        }
+        // part of a turn's mana, so that every piece paid for counts
+        if t > 0.0 && sum > before { t -= 0.5 * (sum - need as f32) / (sum - before) }
+        if !now { t = t.max(1.0) }
+        (drawn.max(t) + 0.3 * drawn.min(t)).min(FAR)
+    }
+    pub fn altar_plan(&self, p: u8, skip: Option<usize>, extra: Option<CardId>) -> f32 {
+        // twice Bant's: this loop is all the deck has (measured: 1, 2 and 4 times gave 36.4, 38.5 and 38.7 against the field)
+        2.0 * self.set.plan * self.set.delay.powf(1.5 * self.altar_eta(p, skip, extra))
+    }
     fn plan_without(&self, p: u8, skip: Option<usize>) -> f32 {
+        if self.deck(p).altar.is_some() { return self.altar_plan(p, skip, None) }
         if !self.deck(p).loops { return 0.0 }
         let q = &self.pl[p as usize];
         let held = |f: &dyn Fn(&Card) -> bool| q.hand.iter().filter(|&&c| f(self.def(c))).count();
@@ -160,7 +249,7 @@ impl Game {
     /// What losing this creature would cost the plan.
     pub fn plan_loss(&self, i: usize) -> f32 {
         let p = self.bf[i].ctrl;
-        if !self.deck(p).loops { return 0.0 }
+        if !self.deck(p).loops && self.deck(p).altar.is_none() { return 0.0 }
         (self.combo_plan(p) - self.plan_without(p, Some(i))).max(0.0)
     }
     /// A creature that taps to mill opponents.
@@ -174,6 +263,13 @@ impl Game {
                 && self.bf.iter().any(|a| a.ctrl == p && a.attached == m.id && self.def(a.card).r.untaps.is_some())
         })
     }
+    /// A round costs what it gives. The profit is the Golems of a Foundry: they are sacrificed for mana as well.
+    fn altar_mana(&mut self, p: u8) {
+        if self.pl[p as usize].infinite || !self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).foundry().is_some()) { return }
+        say!(self, "  Golems for unbounded mana");
+        self.pl[p as usize].infinite = true;
+        self.pl[p as usize].pool[5] += 100_000;
+    }
     pub fn combo_ready(&self, p: u8, k: Combo) -> bool {
         let q = &self.pl[p as usize];
         match k {
@@ -185,6 +281,8 @@ impl Game {
                 !sick && (!m.tapped || self.can_pay(p, &Cost { c: [0, 1, 0, 0, 0], ..Default::default() }, None, m.id))
             }),
             Combo::MillOut => q.infinite && q.pool[1] >= 100 && self.miller(p).is_some() && self.opps(p).iter().any(|&o| !self.pl[o as usize].library.is_empty()),
+            Combo::Altar => !q.looped && self.active == p && self.phase != Phase::Combat && self.altar_ready(p),
+            Combo::AltarPays => q.looped && self.active == p && self.phase != Phase::Combat && self.altar_ready(p) && self.altar_pays(p).is_some(),
             Combo::DrawOut => q.infinite && q.pool[1] >= 100 && q.library.len() > 5 && q.hand.iter().any(|&c| self.def(c).r.buyback.is_some()),
         }
     }
@@ -255,6 +353,46 @@ impl Game {
                     self.pl[q as usize].known = 0;
                 }
                 self.stats.alt_win = true;
+            }
+            Combo::Altar => {
+                // the first round is really played: triggers and counterspells happen
+                let (o, r) = self.deck(p).altar.unwrap();
+                say!(self, "  COMBO: {} with {}", self.def(o).name, self.def(r).name);
+                self.looping = true;
+                for _ in 0..2 {
+                    let held = |g: &Game| g.pl[p as usize].hand.iter().position(|&c| c == r);
+                    let Some((_, on, _)) = self.altar(p) else { break };
+                    let Some(&i) = on.first() else { break };
+                    self.leave(i, How::Destroy);
+                    self.pl[p as usize].pool[5] += self.def(o).altar_mana();
+                    self.settle();
+                    if self.over { break }
+                    if let Some(h) = held(self) {
+                        if self.legal(p, Action::Cast(From::Hand(h), 1)) { self.act(p, Action::Cast(From::Hand(h), 1)) }
+                        break;
+                    }
+                }
+                self.looping = false;
+                if self.over || !self.altar_ready(p) { return }
+                say!(self, "  the loop runs: unbounded casts");
+                let q = &mut self.pl[p as usize];
+                q.looped = true;
+                q.spells += 200;
+                self.altar_mana(p);
+            }
+            Combo::AltarPays => {
+                let (i, n) = self.altar_pays(p).unwrap();
+                let d = self.def(self.bf[i].card);
+                if n == 0 {
+                    say!(self, "*** {} loops for ever: {} drains each time", self.name(p), d.name);
+                    self.stats.alt_win = true;
+                    for q in self.opps(p) { self.pl[q as usize].life = 0 }
+                } else {
+                    say!(self, "  COMBO: {} makes an army", d.name);
+                    let mut c = self.ctx(p, self.view(i));
+                    for _ in 0..n { self.run(&d.foundry().unwrap().fx, &mut c) }
+                    self.altar_mana(p);
+                }
             }
             Combo::DrawOut => {
                 say!(self, "  COMBO: draws the library");

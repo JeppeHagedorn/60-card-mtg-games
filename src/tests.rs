@@ -8,8 +8,8 @@ fn db() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
     D.get_or_init(|| Db::load(".", &["lathliss".to_string()]).unwrap())
 }
-const DECKS: [&str; 21] = ["bant", "black", "blue", "golgari", "green", "izzet", "orzhov", "red", "white", "white2", "blue2", "ptron", "pblack",
-    "pwhite", "pburn", "paffinity", "pelves", "pfaeries", "pterror", "prally", "pbogles"];
+const DECKS: [&str; 22] = ["bant", "black", "blue", "golgari", "green", "izzet", "orzhov", "red", "white", "white2", "blue2", "ptron", "pblack",
+    "pwhite", "pburn", "paffinity", "pelves", "pfaeries", "pterror", "prally", "pbogles", "paltar"];
 fn db60() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
     D.get_or_init(|| Db::load(".", &DECKS.map(String::from)).unwrap())
@@ -1006,7 +1006,7 @@ fn sixty_cards_stay_sixty() {
 }
 #[test]
 fn pauper_games_conserve_their_cards_and_repeat() {
-    for a in 11..21 { for b in 11..21 { for seed in 0..2 { conserved(a, b, seed) } } }
+    for a in 11..22 { for b in 11..22 { for seed in 0..2 { conserved(a, b, seed) } } }
 }
 fn conserved(a: usize, b: usize, seed: u64) {
                 let play = || {
@@ -1035,7 +1035,7 @@ fn the_web_interface_plays_the_same_games() {
     use serde_json::Value;
     let ask = |q: &str| serde_json::from_str::<Value>(&crate::web::answer(q)).unwrap();
     let m = ask(r#"{"cmd": "meta"}"#);
-    assert_eq!(m["decks"].as_array().unwrap().len(), 25);
+    assert_eq!(m["decks"].as_array().unwrap().len(), 26);
     let r = ask(r#"{"cmd": "run", "decks": ["green", "red"], "seed": 1, "n": 20}"#);
     assert_eq!(r["wins"][0].as_u64().unwrap() + r["wins"][1].as_u64().unwrap() + r["open"].as_u64().unwrap(), 20);
     // the same deck as a list of cards gives the same games
@@ -1190,7 +1190,7 @@ fn sit(decks: [&str; 2], seed: u64, mc: u32, mut pick: impl FnMut(&serde_json::V
 fn a_person_can_take_a_seat() {
     use serde_json::{json, Value};
     let hint = |a: &Value| match a["ask"].as_str().unwrap() { "attack" => json!({"attack": a["hint"]}), "block" => json!({"block": a["hint"]}), _ => json!({"act": a["hint"]}) };
-    let decks = ["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "ptron", "pblack", "pwhite", "pburn", "paffinity", "pelves", "pfaeries", "pterror", "prally", "pbogles"];
+    let decks = ["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "ptron", "pblack", "pwhite", "pburn", "paffinity", "pelves", "pfaeries", "pterror", "prally", "pbogles", "paltar"];
     for (i, d) in decks.iter().enumerate() {
         // both on the play and on the draw
         for seed in [i as u64 + 1, i as u64 + 2] {
@@ -1971,4 +1971,186 @@ fn a_treasure_is_not_sacrificed_for_mana_and_as_a_cost() {
     assert!(t.0.legal(0, Action::Ability(m, 0)));
     t.use_act(m, 0);
     assert_eq!((t.n(0, "Treasure"), t.life(1)), (0, 19));
+}
+
+// ---- Altar Tron
+#[test]
+fn retriever_returns_another_artifact() {
+    let mut t = T::duel("paltar", "pwhite");
+    let a = t.put(0, "Ashnod's Altar", 1);
+    t.put(0, "Myr Retriever", 1);
+    // alone in the graveyard it can't return itself
+    t.use_act(a, 0);
+    assert_eq!((t.0.pl[0].pool[5], t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (2, 0, 1));
+    // but it can return the other one
+    t.put(0, "Myr Retriever", 1);
+    t.use_act(a, 0);
+    assert_eq!((t.0.pl[0].pool[5], t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (4, 1, 1));
+}
+#[test]
+fn retrievers_that_die_together_return_each_other() {
+    let mut t = T::duel("paltar", "pwhite");
+    t.put(0, "Myr Retriever", 2);
+    for m in &mut t.0.bf { m.dmg = 1 }
+    t.0.settle();
+    assert_eq!((t.0.pl[0].hand.len(), t.0.pl[0].gy.len()), (2, 0));
+}
+#[test]
+fn a_storm_spell_comes_last() {
+    let mut t = T::duel("paltar", "pwhite");
+    t.put(0, "Forest", 3);
+    t.hand(0, "Weather the Storm");
+    t.hand(0, "Candy Trail");
+    let (storm, trail) = (Action::Cast(From::Hand(0), 1), Action::Cast(From::Hand(1), 1));
+    let r = [(3.0, storm), (1.0, trail)];
+    assert_eq!(t.0.before_storm(0, storm, &r), Some(trail));
+    assert_eq!(t.0.before_storm(0, trail, &r), None);
+    // not if the storm spell could no longer be paid for
+    t.0.bf[0].tapped = true;
+    assert_eq!(t.0.before_storm(0, storm, &r), None);
+}
+#[test]
+fn golem_foundry_counts_artifact_spells() {
+    let mut t = T::duel("paltar", "pwhite");
+    let f = t.put(0, "Golem Foundry", 1);
+    t.put(0, "Forest", 9);
+    for _ in 0..3 { t.hand(0, "Candy Trail"); t.cast(1) }
+    t.hand(0, "Malevolent Rumble"); // not an artifact
+    t.cast(1);
+    assert_eq!(t.at(f).charge, 3);
+    t.use_act(f, 0);
+    assert_eq!((t.at(f).charge, t.n(0, "Golem 3/3")), (0, 1));
+    assert!(!t.0.legal(0, Action::Ability(f, 0)));
+}
+#[test]
+fn storm_copies_for_every_earlier_spell() {
+    let mut t = T::duel("paltar", "pfaeries");
+    t.put(0, "Forest", 5);
+    for _ in 0..3 { t.hand(0, "Candy Trail"); t.cast(1) }
+    t.hand(0, "Weather the Storm");
+    t.cast(1);
+    assert_eq!(t.0.pl[0].life, 20 + 4 * 3);
+    // counterspells stop the spell but not its copies, and count as spells themselves only if they came before
+    let mut t = T::duel("paltar", "pfaeries");
+    t.put(0, "Forest", 3);
+    t.0.pl[1].hand.clear();
+    t.hand(0, "Candy Trail");
+    t.cast(1);
+    t.put(1, "Island", 2);
+    t.hand(1, "Counterspell");
+    t.hand(0, "Weather the Storm");
+    t.0.looping = true; // the opponent counters whatever it can
+    t.cast(1);
+    t.0.looping = false;
+    assert_eq!((t.0.pl[0].life, t.0.pl[1].hand.len()), (23, 0));
+}
+#[test]
+fn refractor_filters_any_number_of_times_for_two() {
+    let mut t = T::duel("paltar", "pwhite");
+    t.put(0, "Energy Refractor", 1);
+    t.put(0, "Conduit Pylons", 3);
+    t.hand(0, "Weather the Storm"); // {1}{G}: one for {1}, two through the Refractor or one more through a Pylons
+    assert!(t.0.legal(0, Action::Cast(From::Hand(0), 1)));
+    let mut t = T::duel("paltar", "pwhite");
+    let r = t.put(0, "Energy Refractor", 1);
+    let i = t.0.idx(r).unwrap();
+    t.0.bf[i].tapped = true; // it doesn't tap
+    t.put(0, "Urza's Mine", 2);
+    t.hand(0, "Weather the Storm");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 1))); // needs three
+    t.put(0, "Urza's Mine", 1);
+    t.cast(1);
+    assert_eq!(t.0.mana_available(0), 0);
+}
+#[test]
+fn altar_loop() {
+    let run = Action::Combo(Combo::Altar);
+    let pay = Action::Combo(Combo::AltarPays);
+    // one Retriever is not enough
+    let mut t = T::duel("paltar", "pfaeries");
+    t.put(0, "Ashnod's Altar", 1);
+    t.put(0, "Myr Retriever", 1);
+    assert!(!t.0.legal(0, run));
+    // the second may be in play, in hand or in the graveyard
+    for place in 0..3 {
+        let mut t = T::duel("paltar", "pfaeries");
+        t.0.pl[1].hand.clear();
+        t.put(0, "Ashnod's Altar", 1);
+        t.put(0, "Myr Retriever", 1);
+        match place { 0 => { t.put(0, "Myr Retriever", 1); } 1 => t.hand(0, "Myr Retriever"), _ => t.gy(0, "Myr Retriever") }
+        assert!(t.0.legal(0, run) && !t.0.legal(0, pay));
+        t.0.act(0, run);
+        assert!(t.0.pl[0].looped && !t.0.pl[0].infinite, "place {place}");
+        // a round pays for itself and no more (with both in play the first one is a mana ahead)
+        assert_eq!(t.0.pl[0].pool[5], if place == 0 { 2 } else { 0 });
+        assert!(!t.0.legal(0, run) && !t.0.legal(0, pay)); // nothing to use it for yet
+        let c = t.c("Myr Retriever");
+        let q = &t.0.pl[0];
+        assert_eq!(t.n(0, "Myr Retriever") + q.hand.iter().chain(&q.gy).filter(|&&x| x == c).count(), 2);
+        // a Foundry, paid for with real mana
+        t.0.pl[0].hand.clear();
+        t.hand(0, "Golem Foundry");
+        assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 1)));
+        t.put(0, "Conduit Pylons", 3);
+        t.cast(1);
+        assert!(t.0.legal(0, pay));
+        t.0.act(0, pay);
+        assert!(t.n(0, "Golem 3/3") >= 10 && !t.0.over && t.0.pl[0].infinite && t.0.pl[0].pool[5] > 1000);
+        assert!(!t.0.legal(0, pay));
+    }
+    // with the Foundry in play from the start
+    let mut t = T::duel("paltar", "pfaeries");
+    t.0.pl[1].hand.clear();
+    t.put(0, "Ashnod's Altar", 1);
+    t.put(0, "Myr Retriever", 2);
+    t.put(0, "Golem Foundry", 1);
+    t.0.act(0, run);
+    assert!(t.0.pl[0].infinite);
+    t.0.end_turn();
+    assert_eq!(t.0.pl[0].pool, [0; 6]);
+    // Pactdoll Terror wins at once
+    let mut t = T::duel("paltar", "pfaeries");
+    t.0.pl[1].hand.clear();
+    t.put(0, "Ashnod's Altar", 1);
+    t.put(0, "Myr Retriever", 2);
+    t.put(0, "Pactdoll Terror", 1);
+    t.0.act(0, run);
+    t.0.act(0, pay);
+    assert!(t.0.over && t.0.pl[0].alive);
+}
+#[test]
+fn a_counterspell_stops_the_altar_loop() {
+    let mut t = T::duel("paltar", "pfaeries");
+    t.0.pl[1].hand.clear();
+    t.put(0, "Ashnod's Altar", 1);
+    t.put(0, "Myr Retriever", 1);
+    t.gy(0, "Myr Retriever");
+    t.put(1, "Island", 2);
+    t.hand(1, "Counterspell");
+    t.0.act(0, Action::Combo(Combo::Altar));
+    assert!(!t.0.pl[0].infinite && t.0.pl[1].hand.is_empty());
+    assert_eq!((t.n(0, "Myr Retriever"), t.0.pl[0].gy.len()), (0, 2));
+    assert!(!t.0.legal(0, Action::Combo(Combo::Altar)));
+}
+#[test]
+fn a_spawn_aimed_at_is_not_spent_for_mana() {
+    let mut t = T::duel("paltar", "pwhite");
+    let s = t.put(0, "Eldrazi Spawn 0/1", 1);
+    t.put(0, "Conduit Pylons", 2); // {1}{B} through a filter takes both, and a third mana
+    t.hand(0, "Eviscerator's Insight");
+    assert!(!t.0.legal(0, Action::Aim(From::Hand(0), s)));
+    t.put(0, "Conduit Pylons", 1);
+    t.aim(s);
+    assert_eq!((t.n(0, "Eldrazi Spawn 0/1"), t.0.pl[0].hand.len()), (0, 2));
+}
+#[test]
+fn the_map_is_used_before_the_land() {
+    let mut t = T::duel("paltar", "pwhite");
+    t.0.pl[1].hand.clear();
+    t.put(0, "Expedition Map", 1);
+    t.put(0, "Urza's Mine", 1);
+    t.put(0, "Urza's Tower", 1);
+    t.hand(0, "Forest");
+    t.0.main_phase();
+    assert_eq!((t.n(0, "Urza's Power Plant"), t.n(0, "Forest")), (1, 0));
 }

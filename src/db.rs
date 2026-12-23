@@ -395,7 +395,8 @@ pub enum Fx {
     ExtraCombat,
     /// look at the top n, up to `take` matching cards to hand, `gy` of the others to the graveyard, the rest to the bottom
     Dig { n: i32, f: Filter, #[serde(default)] gy: i32, #[serde(default = "one")] take: i32 },
-    Regrow { f: Filter },
+    /// a card from your graveyard to hand (`other`: not the source itself; `random`: nobody chooses)
+    Regrow { f: Filter, #[serde(default)] other: bool, #[serde(default)] random: bool },
     RegrowSelf,
     Monarch,
     /// exile until a nonland card: cast it free if its mana value <= max, else to hand; `discover`: only stop at
@@ -639,6 +640,8 @@ pub struct ManaAb {
     pub filter: bool,
     /// ... without tapping, once each turn
     pub untapped: bool,
+    /// ... without tapping, any number of times, for this much mana each (Energy Refractor)
+    pub often: i32,
 }
 /// Paying life instead of the mana cost, under a condition.
 #[derive(Clone, Debug, Deserialize)]
@@ -771,6 +774,8 @@ pub struct Rules {
     pub harmonize: bool,
     /// "copy target instant or sorcery spell": a piece of the copy loop (README, "Combos")
     pub copier: bool,
+    /// copied for each spell cast before it this turn
+    pub storm: bool,
     /// "copy your next instant or sorcery spell this turn"
     pub linger: bool,
     /// with this many charge counters it copies every instant and sorcery you cast
@@ -858,6 +863,33 @@ pub struct Card {
     pub gy: bool,
     pub back: CardId,
     pub engine: f32,
+    /// its part in the Altar loop: OUTLET, RETURNS, FINDS, PAYS
+    pub role: u8,
+}
+pub const OUTLET: u8 = 1;
+pub const RETURNS: u8 = 2;
+pub const FINDS: u8 = 4;
+pub const PAYS: u8 = 8;
+pub const STORM: u8 = 16;
+impl Card {
+    /// The mana for sacrificing a creature to this, if that is all it costs.
+    pub fn altar_mana(&self) -> i32 {
+        self.r.act.iter().filter(|a| a.sac_other.as_ref().map_or(false, |f| f.0.iter().any(|f| f.types == CREATURE)) && !a.tap && !a.sac && a.cost.mv() == 0)
+            .filter_map(|a| if let [Fx::AddMana { n: Num::Lit(n), .. }] = a.fx[..] { Some(n) } else { None }).max().unwrap_or(0)
+    }
+    /// An artifact creature that returns another artifact to hand when it dies.
+    pub fn returns_artifact(&self) -> bool {
+        self.types & (CREATURE | ARTIFACT) == CREATURE | ARTIFACT && self.r.trig.iter().any(|t| t.on == Ev::DieSelf && matches!(&t.fx[..], [Fx::Regrow { f, .. }] if f.0.iter().any(|f| f.types == ARTIFACT)))
+    }
+    /// It drains the opponents for every artifact that enters.
+    pub fn drains(&self) -> bool {
+        self.r.trig.iter().any(|t| t.on == Ev::Enter && t.f.0.iter().any(|f| f.types == ARTIFACT) && t.fx.iter().any(|x| matches!(x, Fx::Life { n: Num::Lit(n), who: Sel::Opps } if *n < 0)))
+    }
+    /// It makes creatures from counters that it gets for artifact spells: the ability.
+    pub fn foundry(&self) -> Option<&Act> {
+        if !self.r.trig.iter().any(|t| t.on == Ev::Cast && matches!(t.fx[..], [Fx::Charge { .. }]) && t.f.0.iter().any(|f| f.types == ARTIFACT)) { return None }
+        self.r.act.iter().find(|a| a.charge > 0 && !a.tap && a.cost.mv() == 0 && matches!(a.fx[..], [Fx::Token { .. }]))
+    }
 }
 #[derive(Deserialize)]
 struct Oracle {
@@ -908,6 +940,8 @@ pub struct Deck {
     pub wish: Option<CardId>,
     /// it has a card that untaps a mana source for a loop (Freed from the Real)
     pub loops: bool,
+    /// its loop of artifact creatures that return each other: what sacrifices them for mana, and such a creature (Ashnod's Altar, Myr Retriever)
+    pub altar: Option<(CardId, CardId)>,
     /// its lands that are worth more together
     pub set: Vec<CardId>,
     /// colours it has a source of
@@ -1033,7 +1067,20 @@ impl Db {
             let mut set: Vec<CardId> = cards.iter().copied().filter(|&c: &CardId| db.cards[c as usize].r.set).collect();
             set.dedup();
             let makes = cards.iter().flat_map(|&c: &CardId| &db.cards[c as usize].r.mana).fold(0, |a, m| a | if m.c == "any" { 31 } else { COLORS.iter().enumerate().filter(|(_, c)| m.c.contains(**c)).fold(0, |a, (i, _)| a | 1 << i) });
-            db.decks.push(Deck { set, makes, keep: None, slug, commander, colors, loops: cards.iter().any(|&c| db.cards[c as usize].r.untaps.is_some()), cards, wish, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
+            let find = |f: &dyn Fn(&Card) -> bool| cards.iter().copied().find(|&c: &CardId| f(&db.cards[c as usize]));
+            let altar = find(&|d| d.altar_mana() > 0).and_then(|o| {
+                let n = db.cards[o as usize].altar_mana();
+                find(&|d| d.returns_artifact() && d.mv <= n && d.cost.g as i32 == d.mv).map(|r| (o, r))
+            });
+            if let Some((o, r)) = altar {
+                let (types, subs) = (db.cards[r as usize].types, db.cards[r as usize].subs);
+                for &c in &cards {
+                    let d = &mut db.cards[c as usize];
+                    let finds = d.r.trig.iter().any(|t| t.on == Ev::EnterSelf && matches!(&t.fx[..], [Fx::Fetch { f, hand: true, .. }] if f.0.iter().any(|f| f.types & !types == 0 && f.sub & !subs == 0 && f.sub | f.types as u128 != 0)));
+                    d.role |= (c == o) as u8 * OUTLET | (c == r) as u8 * RETURNS | finds as u8 * FINDS | (d.drains() || d.foundry().is_some()) as u8 * PAYS | d.r.storm as u8 * STORM;
+                }
+            }
+            db.decks.push(Deck { altar, set, makes, keep: None, slug, commander, colors, loops: cards.iter().any(|&c| db.cards[c as usize].r.untaps.is_some()), cards, wish, tribe: if d.tribe.is_empty() { 0 } else { sub_bit(&d.tribe) } });
         }
         Ok(db)
     }
@@ -1069,7 +1116,7 @@ impl Db {
         if r.equip.is_some() { e += 1.0 }
         let engine = r.value.unwrap_or(e);
         self.index.insert(name.to_string(), self.cards.len() as CardId);
-        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv() + cost.ph as i32, cost, types, subs, colors, p, t, loyalty: 0, kw, trig_mask, gy, back: 0, engine,
+        self.cards.push(Card { name: name.to_string(), text: String::new(), mv: cost.mv() + cost.ph as i32, cost, types, subs, colors, p, t, loyalty: 0, kw, trig_mask, gy, back: 0, engine, role: 0,
                                legendary: left.contains("Legendary"), basic: left.contains("Basic"), token, r });
     }
 }

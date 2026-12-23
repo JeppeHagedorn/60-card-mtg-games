@@ -173,8 +173,11 @@ impl Game {
         };
         self.human_acts(p, when, acts, |g, a| {
             // as the pilot: a land first, unless it returns another one
-            if let Action::Land(f) = a[1] { if g.from_card(p, f).map_or(false, |c| !g.returns_land(c)) { return 1 } }
-            let rest = a[1..].iter().copied().filter(|a| !matches!(a, Action::Land(_))).collect();
+            if let Action::Land(f) = a[1] {
+                if let Some(k) = g.find_first(p, f).and_then(|x| a.iter().position(|&y| y == x)) { return k }
+                if g.from_card(p, f).map_or(false, |c| !g.returns_land(c)) { return 1 }
+            }
+            let rest = a[1..].iter().copied().filter(|&a| !matches!(a, Action::Land(_)) && !g.by_hand(p, a)).collect();
             match g.ranked(p, rest).first() {
                 Some(r) if r.0 > EPS => a.iter().position(|x| *x == r.1).unwrap_or(0),
                 _ => matches!(a[1], Action::Land(_)) as usize,
@@ -254,6 +257,8 @@ impl Game {
                 crate::combo::Combo::CopyLoop => "The copy loop: unbounded copies",
                 crate::combo::Combo::InfiniteMana => "The loop: unbounded mana",
                 crate::combo::Combo::MillOut => "The loop: mill their library",
+                crate::combo::Combo::Altar => "The loop: unbounded casts (and mana, with Golem Foundry)",
+                crate::combo::Combo::AltarPays => "The loop: use it",
                 crate::combo::Combo::DrawOut => "The loop: draw your library",
             }}),
         }

@@ -6,6 +6,7 @@
 "Squirrel 1/1": {"type": "Creature — Squirrel", "pt": [1, 1], "colors": "G"},
 "Zombie 2/2": {"type": "Creature — Zombie", "pt": [2, 2], "colors": "B"},
 "Assassin 1/1": {"type": "Creature — Assassin", "pt": [1, 1], "colors": "B", "trig": [{"on": "hit_self", "do": [{"do": "lose"}]}], "value": 6},
+"Golem 3/3": {"type": "Artifact Creature — Golem", "pt": [3, 3], "colors": ""},
 "Treasure": {"type": "Artifact — Treasure", "mana": [{"n": 1, "c": "any", "sac": true}]},
 "Hero 1/1": {"type": "Creature — Hero", "pt": [1, 1], "colors": ""},
 "Wizard 0/1": {"type": "Creature — Wizard", "pt": [0, 1], "colors": "B", "trig": [{"on": "cast", "f": "you noncreature", "do": [{"do": "damage", "n": 1, "to": "opps"}]}], "value": 2.5},
@@ -394,6 +395,15 @@
 "Ash Barrens": {"mana": [{"n": 1, "c": "C"}], "cycle": "{1}", "landcycle": "basic land"},
 "Cartouche of Solidarity": {"aura": {"on": "creature you", "p": 1, "t": 1, "kw": "first_strike"}, "trig": [{"on": "enter_self", "do": [{"do": "token", "name": "Warrior 1/1"}]}], "value": 0},
 "Kruphix's Insight": {"spell": [{"do": "dig", "n": 6, "f": "enchantment", "take": 3, "gy": 6}]},
-"Lifelink": {"aura": {"on": "creature you", "kw": "lifelink"}, "value": 0}
+"Lifelink": {"aura": {"on": "creature you", "kw": "lifelink"}, "value": 0},
+"Ashnod's Altar": {"act": [{"sac_other": "creature you", "do": [{"do": "add_mana", "n": 2, "c": "C"}]}], "value": 4.0, "note": "the endless loop with two Myr Retrievers is played as a shortcut; loops through Blood Fountain are not"},
+"Golem Foundry": {"trig": [{"on": "cast", "f": "you artifact", "do": [{"do": "charge"}]}], "act": [{"charge": 3, "do": [{"do": "token", "name": "Golem 3/3"}]}], "value": 4.5},
+"Myr Retriever": {"trig": [{"on": "die_self", "do": [{"do": "regrow", "f": "artifact", "other": true}]}]},
+"Myr Kinsmith": {"trig": [{"on": "enter_self", "do": [{"do": "fetch", "f": "Myr", "hand": true}]}]},
+"Pactdoll Terror": {"trig": [{"on": "enter", "f": "artifact you", "do": [{"do": "life", "n": -1, "who": "opps"}, {"do": "life", "n": 1}]}], "value": 2.0},
+"Energy Refractor": {"mana": [{"n": 1, "c": "any", "filter": true, "often": 2}], "trig": [{"on": "enter_self", "do": [{"do": "draw"}]}], "value": 0.7},
+"Haunted Fengraf": {"mana": [{"n": 1, "c": "C"}], "act": [{"cost": "{3}", "tap": true, "sac": true, "do": [{"do": "regrow", "f": "creature", "random": true}]}]},
+"Slippery Karst": {"tapped": true, "mana": [{"n": 1, "c": "G"}], "cycle": "{2}"},
+"Weather the Storm": {"storm": true, "spell": [{"do": "life", "n": 3}]}
 }
 }

@@ -36,4 +36,11 @@
   0 mana kept for a Ninja (Faeries +4), 3 real cost of cards that get cheaper (Terror +2.7), 8 a land found is played in the trial (Elves +2.4, Terror +1).
   10 answering a counterspell with another (Faeries +4.7 against Terror, Terror +3.5 back; `contested` is the spell it is about).
   Bits 1, 2, 4, 7, 12 (reactive play) +0.3 to +1 each, 5 and 11 neutral.
-- Known and left: Fireblast sometimes gives up the last two lands for a creature; no block just to trade at a high life total.
+- Altar Tron (`paltar`): two Myr Retrievers and Ashnod's Altar loop (`Combo::Altar`). A round costs exactly what it gives, so the loop alone is
+  unbounded casts and no mana; mana comes only with Golem Foundry in play. The pieces are found from the card data (`Card::role`), the distance
+  to the loop is `altar_eta`. Weight of the plan 1 / 2 / 4 times Bant's: 36.4 / 38.5 / 38.7 against the field. Bit 13 Expedition Map before the land drop
+  (`ptron` +2), 14 a Map worth more while the set is incomplete (neutral for `ptron`).
+- `matrix --first K`: only the pairs of the first K decks; `hands --only DECK`: only these tables. A long run reads `data/` at the start of every part:
+  give it a copy (`--root` or another directory), or an edit changes it halfway.
+- `ptron` with its three Breath Weapons in the main deck for Cryogen Relic: 30.2 against 29.9, better against White, Red and Elves, worse against the blue decks and Affinity.
+- Known and left: blockers aren't exchanged to stop lethal trample damage; Fireblast sometimes gives up the last two lands for a creature; no block just to trade at a high life total.

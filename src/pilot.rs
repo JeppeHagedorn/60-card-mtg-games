@@ -86,6 +86,7 @@ impl Game {
         match d.r.mana.first().and_then(|a| a.count.as_ref()) {
             Some(Num::Count(f)) => self.count(f, m.ctrl, m.id),
             _ if d.r.mana.iter().any(|a| a.uncounter) => (m.counters < 0) as i32,
+            _ if d.r.set && self.whole_set(m.ctrl).0 => { let whole = self.whole_set(m.ctrl).1; d.r.mana.iter().filter(|a| !a.sac && !a.filter && (whole || a.cond.is_none())).map(|a| a.n).max().unwrap_or(0) }
             _ if d.r.mana.iter().any(|a| a.cond.is_some()) => d.r.mana.iter().filter(|a| !a.sac && !a.filter
                 && a.cond.as_ref().map_or(true, |k| self.cond(k, &self.ctx(m.ctrl, self.card_view(m.card, m.ctrl))))).map(|a| a.n).max().unwrap_or(0),
             _ => self.mana_of(d),
@@ -128,6 +129,8 @@ impl Game {
         let d = self.def(c);
         if d.types & LAND != 0 { return if lands < 5 { 2.0 } else if lands < 8 { 0.9 } else { 0.3 } }
         // what it really costs: less with a full graveyard, or nothing at all (Fireblast)
+        // a second one adds nothing
+        if d.role & OUTLET != 0 && self.bf.iter().any(|m| m.ctrl == p && m.card == c) { return 0.8 }
         let mut mv = d.mv;
         if self.on(p, 3) && d.r.less_self.is_some() { mv = self.spell_cost(p, c, From::Hand(0), 1).mv() }
         if self.on(p, 5) && d.r.alt.iter().any(|a| a.sac.is_some() && a.cost.mv() == 0 && a.zone != Zone::Graveyard) { mv = 0 }
@@ -151,7 +154,7 @@ impl Game {
         if !q.alive { return 0.0 }
         let mut v = self.life_value(q.life);
         if q.poison > 0 { v -= self.life_value(20) - self.life_value(20 - 2 * q.poison) }
-        let (mut mana, mut lands, mut loops, mut mills) = (0, 0, 0.0, 0.0);
+        let (mut mana, mut lands, mut loops, mut mills, mut maps, mut outlets) = (0, 0, 0.0, 0.0, 0, 0);
         for i in 0..self.bf.len() {
             let m = &self.bf[i];
             // a stolen creature still counts for its owner
@@ -167,8 +170,12 @@ impl Game {
                 if self.profit(p, j, u).is_some() { loops = if self.bf[j].sick && self.bf[j].kw & HASTE == 0 { 2.0 } else { 8.0 } } else if self.mills(j) && self.bf[j].ctrl == p { mills = if q.infinite { 6.0 } else { 1.0 } }
             }
             if d.types & LAND != 0 { lands += 1 }
+            if !self.deck(p).set.is_empty() && self.maps(p, d).next().is_some() { maps += 1 }
+            // one is enough
+            if d.role & OUTLET != 0 { outlets += 1; if outlets > 1 { v += 0.3; continue } }
             v += if self.ty(&self.bf[i]) & CREATURE != 0 { self.creature_value(i) } else if d.token { 1.0 } else { d.engine };
             v += 0.4 * m.charge.min(4) as f32 * (d.r.chapters.is_empty()) as u8 as f32;
+            if m.charge > 0 && d.foundry().is_some() { v += 0.9 * m.charge.min(9) as f32 }
             if m.hidden.is_some() { v += 1.5 }
         }
         v += 2.2 * mana.min(8) as f32 + 0.7 * (mana - 8).max(0) as f32;
@@ -176,6 +183,10 @@ impl Game {
         if !self.deck(p).set.is_empty() {
             let (b, h) = self.set_count(p);
             v += 2.0 * b as f32 + 1.2 * h as f32;
+            // each search for one that is missing
+            if self.on(p, 14) { v += 2.5 * maps.min(self.deck(p).set.len() - b - h) as f32 }
+            // complete with the next land
+            if self.on(p, 13) && h == 1 && b + 1 == self.deck(p).set.len() { v += 3.0 }
         }
         // a colour that the hand needs and no permanent gives
         let id = self.deck(p).colors & self.deck(p).makes;
@@ -294,6 +305,7 @@ impl Game {
         if d.types & LAND != 0 { return if lands < 3 { 3.0 } else if lands < 5 { 1.8 } else if lands < 7 { 0.9 } else { 0.3 } }
         let mut v = self.hand_value(p, c, lands, lands.max(3)) + 0.05 * d.mv as f32;
         if d.r.all_zones && !q.hand.contains(&c) { v += 1.5 }
+        if d.role != 0 && self.deck(p).altar.is_some() { v += self.altar_plan(p, None, Some(c)) - self.combo_plan(p) }
         if self.deck(p).loops {
             // the missing half of the loop
             let has = |f: &dyn Fn(&Card) -> bool| q.hand.iter().any(|&c| f(self.def(c))) || self.bf.iter().any(|m| m.ctrl == p && f(self.def(m.card)));
@@ -662,7 +674,9 @@ impl Game {
             if m.ctrl != p { continue }
             let d = self.def(m.card);
             for k in 0..d.r.act.len() {
+                // the loop is an action of its own (`Combo::Altar`), not played round by round
                 let a = Action::Ability(m.id, k as u8);
+                if some == 4 && self.by_hand(p, a) { continue }
                 let useful = match d.r.act[k].fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), _ => true };
                 if !d.r.act[k].combat && useful && !(ninja && !d.r.act[k].strike && d.r.act[k].cost.mv() > 0) && self.legal(p, a) {
                     out.push(a);
@@ -678,7 +692,7 @@ impl Game {
             }
         }
         if !instant {
-            for k in crate::combo::ALL { if self.legal(p, Action::Combo(k)) { out.push(Action::Combo(k)) } }
+            for k in crate::combo::ALL { if self.legal(p, Action::Combo(k)) && (some > 4 || k != crate::combo::Combo::Altar || self.altar_useful(p)) { out.push(Action::Combo(k)) } }
             // a copy into exile, by countering it
             if let Some(w) = self.deck(p).wish.filter(|w| !q.gone.contains(w)) {
                 if let Some(i) = q.hand.iter().position(|&c| c == w) {
@@ -778,6 +792,13 @@ impl Game {
             // chosen once a turn; new cards can bring a first land
             let planned = self.land.and_then(|c| self.find_land(p, c)).or_else(|| self.pick_land(p));
             self.land = planned.and_then(|f| self.from_card(p, f));
+            // the land that completes the set is looked for before another one is played
+            if let Some(a) = planned.and_then(|f| self.find_first(p, f)) {
+                self.act(p, a);
+                self.land = None;
+                self.frame();
+                continue;
+            }
             if let Some(f) = planned {
                 if !self.from_card(p, f).map_or(false, |c| self.returns_land(c)) {
                     self.act(p, Action::Land(f));
@@ -801,6 +822,7 @@ impl Game {
                 Some(mc) => self.mc_main(p, &r, mc),
                 None => if r[0].0 > EPS { r[0].1 } else { Action::Pass },
             };
+            let a = self.before_storm(p, a, &r).unwrap_or(a);
             match (a, late) {
                 (Action::Pass, None) => return,
                 (Action::Pass, Some(l)) => self.act(p, l),
@@ -808,6 +830,37 @@ impl Game {
             }
             self.frame();
         }
+    }
+    /// Its abilities that find a land of p's set.
+    fn maps<'a>(&'a self, p: u8, d: &'a Card) -> impl Iterator<Item = usize> + 'a {
+        d.r.act.iter().enumerate().filter(move |(_, a)| matches!(&a.fx[..], [Fx::Fetch { f, hand: true, .. }] if self.deck(p).set.iter().any(|&c| self.fits(f, &self.card_view(c, p), p, 0)))).map(|x| x.0)
+    }
+    /// A storm spell waits for the other spells that leave enough mana for it.
+    pub fn before_storm(&self, p: u8, a: Action, r: &[(f32, Action)]) -> Option<Action> {
+        let Action::Cast(f, _) = a else { return None };
+        let c = self.from_card(p, f).filter(|&c| self.def(c).r.storm)?;
+        let first = r.iter().find(|x| x.1 == Action::Combo(crate::combo::Combo::Altar)).into_iter();
+        first.chain(r.iter().filter(|x| x.0 > EPS)).map(|x| x.1).find(|&b| {
+            if b == a || !matches!(b, Action::Cast(..) | Action::Aim(..) | Action::Combo(_)) { return false }
+            let mut g = self.probe();
+            g.act(p, b);
+            !g.over && g.pl[p as usize].hand.iter().position(|&x| x == c).map_or(false, |h| g.legal(p, Action::Cast(From::Hand(h), 1)))
+        })
+    }
+    /// One round of a loop that is ready to run as a whole.
+    pub fn by_hand(&self, p: u8, a: Action) -> bool {
+        let Action::Ability(id, k) = a else { return false };
+        self.idx(id).map_or(false, |i| { let d = self.def(self.bf[i].card); d.altar_mana() > 0 && d.r.act[k as usize].sac_other.is_some() }) && self.altar_ready(p)
+    }
+    /// A search for a land of the set (Expedition Map) that can be paid for before the land `f` is played, if `f` isn't one itself.
+    pub fn find_first(&self, p: u8, f: From) -> Option<Action> {
+        let set = &self.deck(p).set;
+        let missing = |c: CardId| set.contains(&c) && !self.bf.iter().any(|m| m.ctrl == p && m.card == c);
+        if set.is_empty() || !self.on(p, 13) || self.from_card(p, f).map_or(true, |c| missing(c)) { return None }
+        let q = &self.pl[p as usize];
+        if q.hand.iter().any(|&c| missing(c)) || !q.library.iter().any(|&c| missing(c)) { return None }
+        self.bf.iter().filter(|m| m.ctrl == p).flat_map(|m| self.maps(p, self.def(m.card)).map(|k| Action::Ability(m.id, k as u8)))
+            .find(|&a| self.legal(p, a))
     }
     /// Several burn spells that together kill the opponent, whatever each is worth by itself. True if they did.
     fn burn_out(&mut self, p: u8, instant: bool) -> bool {
@@ -1020,7 +1073,9 @@ impl Game {
         // ten poison is twenty life
         let mut life = self.pl[q as usize].life;
         if blocks.iter().any(|b| b.1 == q && self.idx(b.0).map_or(false, |i| self.bf[i].kw & INFECT != 0)) { life = life.min(2 * (10 - self.pl[q as usize].poison)) }
-        let lose = |i: usize| self.creature_value(i) + self.plan_loss(i);
+        let lose = |i: usize| self.creature_value(i) + self.plan_loss(i)
+            // it brings another artifact back
+            - if self.def(self.bf[i].card).role & RETURNS != 0 && self.pl[self.bf[i].ctrl as usize].gy.iter().any(|&c| self.def(c).types & ARTIFACT != 0) { 1.5 } else { 0.0 };
         let hit = |m: &Perm| m.p.max(0) * if m.kw & DOUBLE != 0 { 2 } else { 1 };
         let hurt = |m: &Perm| if m.at_pw != 0 { 0 } else { hit(m) * if m.kw & INFECT != 0 { 2 } else { 1 } };
         let mut order: Vec<usize> = (0..blocks.len()).filter(|&k| blocks[k].1 == q).collect();

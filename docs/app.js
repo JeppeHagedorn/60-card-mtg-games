@@ -1,12 +1,12 @@
-import { Table, setImages, img, artist } from "./table.js?v=266dcf83ad";
-import { Seat } from "./seat.js?v=266dcf83ad";
+import { Table, setImages, img, artist } from "./table.js?v=9c1fab9168";
+import { Seat } from "./seat.js?v=9c1fab9168";
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const pct = x => (100 * x).toFixed(0);
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 // ---- engine
-const workers = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) }, () => new Worker("worker.js?v=266dcf83ad"));
+const workers = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) }, () => new Worker("worker.js?v=9c1fab9168"));
 const waiting = new Map();
 let nextId = 1;
 for (const w of workers) {
@@ -24,7 +24,7 @@ const FORMATS = { beginner: { name: "Beginner decks", start: ["white", "green"] 
 let format = "beginner", all_;
 let meta, tables, pilotTable = "strong", deckTable = "original";
 const ADJUSTED = { white: "white3", black: "black2", blue: "blue2", bant: "bant2" };
-const FACE = { green: "Ghalta, Primal Hunger", red: "Chandra's Spitfire", white: "Knight-Captain of Eos", black: "Doom Whisperer", blue: "Jace, Unraveler of Secrets", golgari: "Vraska the Unseen", orzhov: "Liliana, Death's Majesty", izzet: "Haughty Djinn", bant: "Axebane Guardian", white2: "Darien, King of Kjeldor", white3: "Darien, King of Kjeldor", black2: "Doom Whisperer", blue2: "Cryptic Serpent", bant2: "Wall of Omens", bant3: "Hover Barrier", ptron: "Urza's Tower", pblack: "Gray Merchant of Asphodel", pwhite: "Leonardo, Big Brother", pburn: "Guttersnipe", paffinity: "Myr Enforcer", pelves: "Priest of Titania", pfaeries: "Spellstutter Sprite", pterror: "Tolarian Terror", prally: "Goblin Bushwhacker", pbogles: "Slippery Bogle" };
+const FACE = { green: "Ghalta, Primal Hunger", red: "Chandra's Spitfire", white: "Knight-Captain of Eos", black: "Doom Whisperer", blue: "Jace, Unraveler of Secrets", golgari: "Vraska the Unseen", orzhov: "Liliana, Death's Majesty", izzet: "Haughty Djinn", bant: "Axebane Guardian", white2: "Darien, King of Kjeldor", white3: "Darien, King of Kjeldor", black2: "Doom Whisperer", blue2: "Cryptic Serpent", bant2: "Wall of Omens", bant3: "Hover Barrier", ptron: "Urza's Tower", paltar: "Myr Retriever", pblack: "Gray Merchant of Asphodel", pwhite: "Leonardo, Big Brother", pburn: "Guttersnipe", paffinity: "Myr Enforcer", pelves: "Priest of Titania", pfaeries: "Spellstutter Sprite", pterror: "Tolarian Terror", prally: "Goblin Bushwhacker", pbogles: "Slippery Bogle" };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const mine = () => meta.decks.filter(d => d.format === format);
 const options = slug => { const o = l => l.map(d => `<option value="${d.slug}" ${d.slug === slug ? "selected" : ""}>${esc(label(d)[0])}</option>`).join(""), old = d => !/\d$/.test(d.slug); if (mine().every(old)) return o(mine()); return `<optgroup label="Original decks">${o(mine().filter(old))}</optgroup><optgroup label="Adjusted decks">${o(mine().filter(d => !old(d)))}</optgroup>`; };
@@ -109,7 +109,7 @@ function drawMatrix() {
   $("#h-matrix").textContent = pair ? "Head to head" : "Every deck against every other";
   const use = has[pilotTable] ? pilotTable : "fast";
   const t = use === "fast" ? tables.all : adj ? tables.strongAdjusted : tables.strong;
-  const all = tables.decks.map(d => adj && ADJUSTED[d] || d);
+  const all = tables.decks.map(d => adj && ADJUSTED[d] || d).filter(d => t.win[d]);
   const mean = a => { const o = all.filter(b => b !== a); return o.reduce((s, b) => s + t.win[a][b][0], 0) / o.length; };
   const order = [...all].sort((a, b) => mean(b) - mean(a));
   const short = s => plain(s).replace(/,.*/, "") + (adj && /\d$/.test(s) ? "*" : "");
@@ -471,7 +471,7 @@ $("#life").onclick = e => { const t = e.target.dataset?.turn; if (t != null) jum
 // ---- start
 try {
   let pics;
-  [meta, all_, pics] = await Promise.all([ask({ cmd: "meta" }), ...["matrix.json?v=266dcf83ad", "images.json?v=266dcf83ad"].map(f => fetch(f).then(r => r.json()))]);
+  [meta, all_, pics] = await Promise.all([ask({ cmd: "meta" }), ...["matrix.json?v=9c1fab9168", "images.json?v=9c1fab9168"].map(f => fetch(f).then(r => r.json()))]);
   setImages(pics);
   const pool = document.createElement("datalist"); pool.id = "pool";
   pool.innerHTML = Object.keys(meta.cards).filter(n => meta.pool.includes(n) || meta.decks.some(d => d.cards[n])).sort().map(n => `<option value="${esc(n)}">`).join("");

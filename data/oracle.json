@@ -19,6 +19,11 @@
   "type": "Artifact Land",
   "text": "{T}: Add {W}."
  },
+ "Ancient Grudge": {
+  "cost": "{1}{R}",
+  "type": "Instant",
+  "text": "Destroy target artifact.\nFlashback {G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+ },
  "Angelic Gift": {
   "cost": "{1}{W}",
   "type": "Enchantment — Aura",
@@ -72,6 +77,11 @@
   "cost": "",
   "type": "Land",
   "text": "{T}: Add {C}.\nBasic landcycling {1} ({1}, Discard this card: Search your library for a basic land card, reveal it, put it into your hand, then shuffle.)"
+ },
+ "Ashnod's Altar": {
+  "cost": "{3}",
+  "type": "Artifact",
+  "text": "Sacrifice a creature: Add {C}{C}."
  },
  "Assault Formation": {
   "cost": "{1}{G}",
@@ -632,6 +642,11 @@
   "type": "Sorcery",
   "text": "End the Festivities deals 1 damage to each opponent and each creature and planeswalker they control."
  },
+ "Energy Refractor": {
+  "cost": "{2}",
+  "type": "Artifact",
+  "text": "When this artifact enters, draw a card.\n{2}: Add one mana of any color."
+ },
  "Engulf the Shore": {
   "cost": "{3}{U}",
   "type": "Instant",
@@ -932,6 +947,11 @@
   "toughness": "3",
   "text": "Flying\nMyriad (Whenever this creature attacks, for each opponent other than defending player, you may create a token copy that's tapped and attacking that player or a planeswalker they control. Exile the tokens at end of combat.)\nWhenever this creature deals combat damage to a player, create a Treasure token."
  },
+ "Golem Foundry": {
+  "cost": "{3}",
+  "type": "Artifact",
+  "text": "Whenever you cast an artifact spell, you may put a charge counter on this artifact.\nRemove three charge counters from this artifact: Create a 3/3 colorless Golem artifact creature token."
+ },
  "Gorging Vulture": {
   "cost": "{2}{B}",
   "type": "Creature — Bird",
@@ -1010,6 +1030,11 @@
   "power": "*",
   "toughness": "4",
   "text": "Flying\nHaughty Djinn's power is equal to the number of instant and sorcery cards in your graveyard.\nInstant and sorcery spells you cast cost {1} less to cast."
+ },
+ "Haunted Fengraf": {
+  "cost": "",
+  "type": "Land",
+  "text": "{T}: Add {C}.\n{3}, {T}, Sacrifice this land: Return a creature card at random from your graveyard to your hand."
  },
  "Haven of the Spirit Dragon": {
   "cost": "",
@@ -1379,6 +1404,20 @@
   "toughness": "4",
   "text": "Affinity for artifacts (This spell costs {1} less to cast for each artifact you control.)"
  },
+ "Myr Kinsmith": {
+  "cost": "{4}",
+  "type": "Artifact Creature — Myr",
+  "power": "3",
+  "toughness": "1",
+  "text": "When this creature enters, you may search your library for a Myr card, reveal it, put it into your hand, then shuffle."
+ },
+ "Myr Retriever": {
+  "cost": "{2}",
+  "type": "Artifact Creature — Myr",
+  "power": "1",
+  "toughness": "1",
+  "text": "When this creature dies, return another target artifact card from your graveyard to your hand."
+ },
  "Mysidian Elder": {
   "cost": "{2}{R}",
   "type": "Creature — Human Wizard",
@@ -1478,6 +1517,13 @@
   "type": "Enchantment — Aura",
   "text": "Enchant creature\nEnchanted creature can't attack or block."
  },
+ "Pactdoll Terror": {
+  "cost": "{3}{B}",
+  "type": "Artifact Creature — Toy",
+  "power": "3",
+  "toughness": "4",
+  "text": "Whenever this creature or another artifact you control enters, each opponent loses 1 life and you gain 1 life."
+ },
  "Parapet Thrasher": {
   "cost": "{2}{R}{R}",
   "type": "Creature — Dragon",
@@ -1520,6 +1566,11 @@
   "power": "4",
   "toughness": "5",
   "text": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nAt the beginning of your upkeep, you get a poison counter."
+ },
+ "Pilfer": {
+  "cost": "{1}{B}",
+  "type": "Sorcery",
+  "text": "Target opponent reveals their hand. You choose a nonland card from it. That player discards that card."
  },
  "Pious Evangel": {
   "cost": "{2}{W}",
@@ -1859,6 +1910,11 @@
   "power": "1",
   "toughness": "1",
   "text": "Hexproof (This creature can't be the target of spells or abilities your opponents control.)"
+ },
+ "Slippery Karst": {
+  "cost": "",
+  "type": "Land",
+  "text": "This land enters tapped.\n{T}: Add {G}.\nCycling {2} ({2}, Discard this card: Draw a card.)"
  },
  "Smash to Smithereens": {
   "cost": "{1}{R}",
@@ -2272,6 +2328,11 @@
   "cost": "{B}",
   "type": "Enchantment — Aura",
   "text": "Enchant creature\nEnchanted creature gets -2/-1."
+ },
+ "Weather the Storm": {
+  "cost": "{1}{G}",
+  "type": "Instant",
+  "text": "You gain 3 life.\nStorm (When you cast this spell, copy it for each spell cast before it this turn.)"
  },
  "Whispers of the Muse": {
   "cost": "{U}",
