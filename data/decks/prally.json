@@ -1,0 +1,29 @@
+{
+ "name": "Red: hasty attackers",
+ "tribe": "",
+ "cards": {
+  "Burning-Tree Emissary": 4,
+  "Clockwork Percussionist": 4,
+  "Fireblast": 1,
+  "Galvanic Blast": 4,
+  "Gingerbrute": 3,
+  "Goblin Bushwhacker": 4,
+  "Goblin Tomb Raider": 4,
+  "Great Furnace": 4,
+  "Inventor's Axe": 4,
+  "Lightning Bolt": 4,
+  "Mountain": 14,
+  "Rally at the Hornburg": 4,
+  "Reckless Impulse": 4,
+  "Voldaren Epicure": 3
+ },
+ "format": "pauper",
+ "source": "Selickij Nikita, 3rd-4th, New Year Tournament 2026, 21 Dec 2026, via MTGTop8",
+ "sideboard": {
+  "Cast into the Fire": 4,
+  "End the Festivities": 2,
+  "Raze": 3,
+  "Red Elemental Blast": 4,
+  "Relic of Progenitus": 2
+ }
+}

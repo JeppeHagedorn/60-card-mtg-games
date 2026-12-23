@@ -1,0 +1,30 @@
+{
+ "name": "Terror: blue spells and serpents",
+ "tribe": "",
+ "cards": {
+  "Apostle's Blessing": 2,
+  "Artful Dodge": 2,
+  "Brainstorm": 4,
+  "Counterspell": 4,
+  "Cryptic Serpent": 4,
+  "Deem Inferior": 1,
+  "Dispel": 3,
+  "Island": 14,
+  "Lórien Revealed": 4,
+  "Mental Note": 4,
+  "Ponder": 4,
+  "Preordain": 4,
+  "Sleep of the Dead": 2,
+  "Thought Scour": 4,
+  "Tolarian Terror": 4
+ },
+ "format": "pauper",
+ "source": "Zinov'ev Egor, 2nd, New Year Tournament 2026, 21 Dec 2026, via MTGTop8",
+ "sideboard": {
+  "Annul": 4,
+  "Blue Elemental Blast": 4,
+  "Envelop": 1,
+  "Gut Shot": 4,
+  "Hydroblast": 2
+ }
+}

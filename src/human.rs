@@ -129,6 +129,10 @@ impl Game {
         let name = |k: usize| if bullets.len() == of.len() { bullets[k].to_string() } else {
             match (&of[k][..], of.len()) {
                 ([], _) => "Don't".into(),
+                ([Fx::Dig { f, .. }, ..], _) if f.0.iter().any(|f| f.types & LAND != 0) => "Lands".into(),
+                ([Fx::Dig { .. }, ..], _) => "Creatures".into(),
+                ([Fx::Rummage { .. } | Fx::DiscardThen { .. }, ..], _) => "Discard a card".into(),
+                ([Fx::SacThen { .. }, ..], _) => "Sacrifice a land".into(),
                 (_, 2) if of.iter().any(|o| o.is_empty()) => "Do it".into(),
                 ([Fx::Draw { who: Sel::Opps, .. }, ..], _) => "Your opponent".into(),
                 ([Fx::Draw { .. }, ..], _) => "You".into(),
@@ -204,7 +208,8 @@ impl Game {
                 let c = card(f).unwrap();
                 let d = self.def(c);
                 let mut how = vec![place(f).to_string()];
-                if d.cost.x > 0 { how.push(format!("X = {x}")) }
+                if let Some(a) = self.alt(c, x) { how.push(a.name.clone()) }
+                else if d.cost.x > 0 { how.push(format!("X = {x}")) }
                 else if d.r.chapters.len() > 1 { how.push(format!("from chapter {x}")) }
                 if d.r.life_cost.is_some() && x == LIFE { how.push(format!("for {} life", d.r.life_cost.as_ref().unwrap().n)) }
                 if d.r.buyback.is_some() && x == BUYBACK { how.push("with buyback".into()) }
@@ -228,6 +233,15 @@ impl Game {
                 let lines: Vec<&str> = d.text.lines().filter(|l| if ab.loyalty.is_some() { l.starts_with(['+', '−', '0']) } else { l.contains(": ") && !l.starts_with('(') && !l.contains(": Add ") }).collect();
                 let how = if lines.len() == d.r.act.len() { lines[k as usize].to_string() } else if let Some(n) = ab.loyalty { format!("{n:+}") } else if d.r.act.len() > 1 { format!("ability {}", k + 1) } else { String::new() };
                 json!({"kind": "use", "card": d.name, "from": id, "how": how, "cost": ab.cost.mv()})
+            }
+            Action::AbilityAt(id, k, t) => { let mut v = self.tell_act(p, Action::Ability(id, k)); v["on"] = json!(t); v }
+            Action::Ninja(h, id) => {
+                let d = self.def(self.pl[p as usize].hand[h]);
+                json!({"kind": "cast", "card": d.name, "hand": true, "how": "in place of this attacker", "cost": d.r.ninjutsu.as_ref().map_or(0, |k| k.mv()), "on": id})
+            }
+            Action::Bestow(f, id, x) => {
+                let c = card(f).unwrap();
+                json!({"kind": "cast", "card": nm(Some(c)), "hand": hand(f), "how": format!("as an Aura, X = {x}"), "cost": self.bestow_cost(c, x).map_or(0, |k| k.mv()), "on": id})
             }
             Action::Repeat(id, k, _) => self.tell_act(p, Action::Ability(id, k)),
             Action::GyAbility(k, _) => json!({"kind": "use", "card": nm(Some(self.pl[p as usize].gy[k])), "how": "in the graveyard"}),
@@ -301,7 +315,7 @@ impl Game {
                 let why: Vec<(u32, &str)> = attackers.iter().filter_map(|a| {
                     let kw = self.bf[self.idx(a.0)?].kw;
                     let w = if kw & UNBLOCKABLE != 0 { "can't be blocked" } else if kw & SHADOW != 0 { "has shadow: only shadow blocks it" }
-                        else if kw & FLYING != 0 { "has flying: only flying or reach blocks it" } else if kw >> PROT & 31 != 0 { "has protection from a colour" } else { return None };
+                        else if kw & FLYING != 0 { "has flying: only flying or reach blocks it" } else if kw & BY_FLYERS != 0 { "only creatures with flying block it" } else if kw & BY_HASTE != 0 { "only creatures with haste block it" } else if kw >> PROT & 31 != 0 { "has protection from a colour" } else { return None };
                     Some((a.0, w))
                 }).collect();
                 let mut later: Vec<&str> = self.pl[q as usize].hand.iter().filter(|&&c| {

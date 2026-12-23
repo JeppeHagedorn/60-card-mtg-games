@@ -17,15 +17,25 @@ Written in Rust; the engine is adapted from a Commander pod simulator.
 | `izzet` | #8 spellslinger, copy loops | 5 / 14 |
 | `bant` | #9 defenders, Freed from the Real loops | 6 / 16 |
 
-Pauper, a tab of its own on the page:
+Pauper, a tab of its own on the page: two own decks and eight lists from tournaments in December 2026 (via MTGTop8).
 
-| slug | deck | cards approximated / different cards |
-|---|---|---|
-| `ptron` | Tron, pingers | 3 / 22 |
-| `pblack` | mono-black devotion | 3 / 18 |
+| slug | deck | cards approximated / different cards | win % | list |
+|---|---|---|---|---|
+| `prally` | Red: hasty attackers | 1 / 14 | 75 | Selickij Nikita, 3rd-4th, New Year Tournament 2026, 21 Dec 2026 |
+| `pbogles` | Bogles: hexproof and Auras | 3 / 16 | 73 | QueMario, 2nd, MTGO Challenge 32, 13 Dec 2026 |
+| `pwhite` | White: weenies | 2 / 13 | 66 | Akileo, 1st, Challenger #5 (Infinity420), 21 Dec 2026 |
+| `pburn` | Burn: madness | 0 / 12 | 54 | Edoardonessi, 2nd, IPT The Event Before Christmas, 20 Dec 2026 |
+| `pelves` | Elves: mana and big creatures | 4 / 15 | 49 | Raffaele Squeglia, 1st, LPCaserta Road to Paupergeddon, 21 Dec 2026 |
+| `paffinity` | Affinity: Grixis artifacts | 2 / 19 | 44 | Lorenzo Bachiorri, 1st, IPT The Event Before Christmas, 20 Dec 2026 |
+| `pblack` | Black: devotion | 3 / 18 | 41 | own list |
+| `pterror` | Terror: blue spells and serpents | 3 / 15 | 37 | Zinov'ev Egor, 2nd, New Year Tournament 2026, 21 Dec 2026 |
+| `ptron` | Tron: pingers | 3 / 22 | 31 | own list |
+| `pfaeries` | Faeries: blue-black control | 2 / 22 | 29 | BrentJ, 2nd, MTGO Challenge 16, 22 Dec 2026 |
 
-Tron against Black: 44.5 to 55.5 with the default pilot (6,000 games, ±1.3), 52 to 48 with Monte Carlo (600 games, ±4), so about even
-when both are played better. Single games, without sideboards.
+Win %: the average against the other nine with the default pilot, 2,000 games per pair (each pair ±2.2). Fast attackers do better here than in
+tournaments and the blue decks worse: the pilot looks one play ahead, which is enough to attack and not to play a reactive game.
+Faeries is among the most played decks in real life and last here. Single games, without sideboards. Not included: the combo decks (Balustrade
+Spy, Ruby Storm), whose winning turn is a long chain that this pilot wouldn't find. `prally` has 61 cards, as registered.
 
 Variants: `white2` (White as listed on TappedOut), `white3` and `black2` (softer), `blue2`, `bant2` and `bant3` (stronger); see "A fairer field".
 
@@ -54,7 +64,7 @@ at your next decision, which makes undo free. `docs/seat.js` shows the decision.
 Both decks are on the play equally often. The same seed always gives the same game.
 
 Add a deck: put the list in `data/lists/SLUG.txt`, run `python3 tools/import_deck.py SLUG --name "..."` (card facts from
-Scryfall; `--format pauper` puts it on that tab), then describe its new cards in `data/cards.json`. A new format also needs a line in
+Scryfall; `--format pauper` puts it on that tab, `--source` says where the list is from), then describe its new cards in `data/cards.json`. A new format also needs a line in
 `FORMATS` in `docs/app.js` and its results under its name in `docs/matrix.json`. Sideboards are stored but not used.
 
 ## Results
@@ -144,7 +154,7 @@ With the default pilot and the original Black instead, Black averages 63; with `
   the Real on something that makes two or more mana, or on Doorkeeper with unbounded mana, and Whispers of the Muse with buyback.
 
 ## What it leaves out
-- No full stack: a spell can be countered once, then resolves. Nothing is cast in response to removal.
+- No full stack: a spell can be countered once, then resolves. The one other response: an instant from hand that saves a creature from removal or damage.
 - Instants are cast in your own main phase, as combat tricks after blocks, as counterspells, or at the opponent's end step.
 - The pilot looks only one play ahead. It values the pieces of a combo by how close they are to working (Bant's untap
   loops, Hedron Alignment), but doesn't play around cards or bluff.

@@ -17,7 +17,8 @@ const CARDS: &str = include_str!("../data/cards.json");
 const POOL: &str = include_str!("../data/pool.json");
 const MULLIGANS: &str = include_str!("../data/mulligans.json");
 macro_rules! decks { ($($s:literal),*) => { [$(($s, include_str!(concat!("../data/decks/", $s, ".json")))),*] } }
-pub const DECKS: [(&str, &str); 17] = decks!["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "white2", "white3", "black2", "blue2", "bant2", "bant3", "ptron", "pblack"];
+pub const DECKS: [(&str, &str); 25] = decks!["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "white2", "white3", "black2", "blue2", "bant2", "bant3", "ptron", "pblack",
+    "pwhite", "pburn", "paffinity", "pelves", "pfaeries", "pterror", "prally", "pbogles"];
 
 impl Game {
     /// Keeps the table for the replay; copies made to try something have no log and skip this.
@@ -25,8 +26,9 @@ impl Game {
         let Some(log) = &self.log else { return };
         let lines = log.len();
         let names = |v: &[CardId]| v.iter().map(|&c| self.def(c).name.as_str()).collect::<Vec<_>>();
-        let pl: Vec<Value> = self.pl.iter().map(|q| json!({
+        let pl: Vec<Value> = self.pl.iter().enumerate().map(|(p, q)| json!({
             "life": q.life, "poison": q.poison, "library": q.library.len(), "hand": names(&q.hand), "gy": names(&q.gy), "exile": names(&q.gone), "emblem": q.emblem,
+            "energy": q.energy, "monarch": self.monarch == Some(p as u8), "initiative": self.initiative == Some(p as u8),
         })).collect();
         let bf: Vec<Value> = self.bf.iter().map(|m| {
             let d = self.def(m.card);
@@ -197,7 +199,7 @@ fn meta() -> Result<Value, String> {
                 cards.insert(n, c);
             }
         }
-        decks.push(json!({"slug": slug, "name": d["name"], "format": d["format"].as_str().unwrap_or("beginner"), "cards": d["cards"], "sideboard": d["sideboard"]}));
+        decks.push(json!({"slug": slug, "name": d["name"], "format": d["format"].as_str().unwrap_or("beginner"), "cards": d["cards"], "sideboard": d["sideboard"], "source": d["source"]}));
     }
     // more cards to edit decks with
     let pool = parse(POOL)?;

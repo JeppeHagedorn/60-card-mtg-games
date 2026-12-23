@@ -25,3 +25,9 @@
 - A person's seat (`src/human.rs`): `is_human` is false in every copy, so the pilots never ask. An effect with a new choice (a target, a card,
   a mode) needs a `choose*` call next to the pilot's `pick_*`; until then the pilot picks for the person. After `halt` the game is
   over and unlogged, but code still runs until it returns: it must not panic. Tests: `a_person_can_take_a_seat` (hints and random moves).
+- Reactive play, measured with `run --hold/--counter/--save` against decks without counterspells (6,000 to 8,000 games per number, +-1.2):
+  mana kept for a counterspell (`hold`) 0 / 2.5 / 5 / 8: Faeries 19.7 / 28.1 / 27.3 / 27.1, `blue2` 44.0 / 51.3 / 48.8 / 46.8. Being choosy about what to
+  counter (`counter`) only loses: 0.5 / 2.2 / 3.5 / 5: Faeries 28.6 / 28.1 / 24.8 / 19.7, `blue2` 51.9 / 51.3 / 45.8 / 34.6. Answering removal with a
+  card from hand (`saved`): at most +0.6, within the noise. Bant's `plan` 0 / 10 / 25 / 50: 45.6 / 48.2 / 47.4 / 45.6.
+- `pay` may sacrifice permanents, which moves indices in `bf`: look the index up again by id after paying (`unspent` keeps the target itself).
+- Tournament lists come from MTGTop8 (`source` in the deck file). Not from MTGGoldfish: its robots.txt excludes AI use.

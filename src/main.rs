@@ -33,7 +33,7 @@ fn real_main() -> Result<(), String> {
     if cmd == "matrix" { return matrix(db, &slugs, &names, num("-n", "1000")? as u64, num("--seed", "1")? as u64, num("--mc", "0")? as u32, num("--life", "4.2")? as f32) }
     if !(2..=4).contains(&names.len()) { return Err("2 to 4 decks".into()) }
     let decks: Vec<usize> = names.iter().map(|n| slugs.iter().position(|s| s == n).unwrap()).collect();
-    let set: &'static Settings = Box::leak(Box::new(Settings { focus: num("--focus", "1.5")? as f32, life_w: num("--life", "4.2")? as f32, plan: num("--plan", "25")? as f32, delay: num("--delay", "0.9")? as f32, hold: num("--hold", "2.5")? as f32, wish: num("--wish", "1")? as f32, max_turns: 200 }));
+    let set: &'static Settings = Box::leak(Box::new(Settings { focus: num("--focus", "1.5")? as f32, life_w: num("--life", "4.2")? as f32, plan: num("--plan", "25")? as f32, delay: num("--delay", "0.9")? as f32, hold: num("--hold", "2.5")? as f32, counter: num("--counter", "2.2")? as f32, save: num("--save", "4")? as f32, wish: num("--wish", "1")? as f32, max_turns: 200 }));
     let mask = |k: &str| -> Result<u8, String> {
         Ok(opt(k, "").split(',').filter(|s| !s.is_empty())
             .map(|s| s.parse::<u8>().ok().filter(|n| (1..=4).contains(n)).ok_or(format!("{k}: seats 1-4, e.g. 1,3")))
@@ -165,19 +165,19 @@ fn matrix(db: &'static Db, slugs: &[String], names: &[String], n: u64, seed: u64
     });
     println!("{} games in {:.1} s; +- {:.1} points per cell", res.len(), t0.elapsed().as_secs_f64(), 98.0 / (n as f64).sqrt());
     print!("{:<10}", "win %");
-    for x in names { print!("{x:>9}") }
-    println!("{:>9}", "mean");
+    for x in names { print!("{x:>10}") }
+    println!("{:>10}", "mean");
     for a in 0..k {
         print!("{:<10}", names[a]);
         let mut sum = 0.0;
         for b in 0..k {
-            if a == b { print!("{:>9}", "-"); continue }
+            if a == b { print!("{:>10}", "-"); continue }
             let v: f64 = res.iter().filter(|r| (r.0, r.1) == (a.min(b), a.max(b))).map(|r| r.2).sum::<f64>() / n as f64;
             let v = 100.0 * if a < b { v } else { 1.0 - v };
             sum += v;
-            print!("{v:>9.1}");
+            print!("{v:>10.1}");
         }
-        println!("{:>9.1}", sum / (k - 1).max(1) as f64);
+        println!("{:>10.1}", sum / (k - 1).max(1) as f64);
     }
     let m = res.len() as f64;
     let mut t: Vec<u32> = res.iter().map(|r| r.5.div_ceil(2)).collect();

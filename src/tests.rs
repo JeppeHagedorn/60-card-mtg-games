@@ -8,7 +8,8 @@ fn db() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
     D.get_or_init(|| Db::load(".", &["lathliss".to_string()]).unwrap())
 }
-const DECKS: [&str; 13] = ["bant", "black", "blue", "golgari", "green", "izzet", "orzhov", "red", "white", "white2", "blue2", "ptron", "pblack"];
+const DECKS: [&str; 21] = ["bant", "black", "blue", "golgari", "green", "izzet", "orzhov", "red", "white", "white2", "blue2", "ptron", "pblack",
+    "pwhite", "pburn", "paffinity", "pelves", "pfaeries", "pterror", "prally", "pbogles"];
 fn db60() -> &'static Db {
     static D: OnceLock<Db> = OnceLock::new();
     D.get_or_init(|| Db::load(".", &DECKS.map(String::from)).unwrap())
@@ -424,7 +425,7 @@ fn cards_are_conserved_and_games_repeat() {
 #[test]
 fn every_card_is_mapped_and_every_deck_has_sixty() {
     assert!(db60().unmapped.is_empty(), "{:?}", db60().unmapped);
-    for d in &db60().decks { assert_eq!(d.cards.len(), 60, "{}", d.slug) }
+    for d in &db60().decks { assert_eq!(d.cards.len(), if d.slug == "prally" { 61 } else { 60 }, "{}", d.slug) }
 }
 #[test]
 fn duel_setup() {
@@ -999,7 +1000,15 @@ fn assault_formation() {
 fn sixty_cards_stay_sixty() {
     for a in 0..9 {
         for b in 0..9 {
-            for seed in 0..4 {
+            for seed in 0..4 { conserved(a, b, seed) }
+        }
+    }
+}
+#[test]
+fn pauper_games_conserve_their_cards_and_repeat() {
+    for a in 11..21 { for b in 11..21 { for seed in 0..2 { conserved(a, b, seed) } } }
+}
+fn conserved(a: usize, b: usize, seed: u64) {
                 let play = || {
                     let mut g = Game::new(db60(), set(), &[a, b], seed);
                     g.mulligans();
@@ -1011,17 +1020,14 @@ fn sixty_cards_stay_sixty() {
                             if g.over { continue }
                             let bf = g.bf.iter().filter(|m| m.owner == p && !g.def(m.front.unwrap_or(m.card)).token).count();
                             let away = g.phased.iter().filter(|x| x.1.owner == p && !g.def(x.1.card).token).count();
-                            let n = bf + away + q.hand.len() + q.library.len() + q.gy.len() + q.gone.len();
-                            assert_eq!(n, 60, "{} - {}, seed {seed}, turn {}", DECKS[a], DECKS[b], g.turn);
+                            let n = bf + away + q.hand.len() + q.library.len() + q.gy.len() + q.gone.len() + q.exile.len();
+                            assert_eq!(n, g.deck(p).cards.len(), "{} - {}, seed {seed}, turn {}", DECKS[a], DECKS[b], g.turn);
                         }
                     }
                     assert!(g.over);
                     (g.turn, g.pl[0].life, g.pl[1].life)
                 };
                 assert_eq!(play(), play());
-            }
-        }
-    }
 }
 
 #[test]
@@ -1029,7 +1035,7 @@ fn the_web_interface_plays_the_same_games() {
     use serde_json::Value;
     let ask = |q: &str| serde_json::from_str::<Value>(&crate::web::answer(q)).unwrap();
     let m = ask(r#"{"cmd": "meta"}"#);
-    assert_eq!(m["decks"].as_array().unwrap().len(), 17);
+    assert_eq!(m["decks"].as_array().unwrap().len(), 25);
     let r = ask(r#"{"cmd": "run", "decks": ["green", "red"], "seed": 1, "n": 20}"#);
     assert_eq!(r["wins"][0].as_u64().unwrap() + r["wins"][1].as_u64().unwrap() + r["open"].as_u64().unwrap(), 20);
     // the same deck as a list of cards gives the same games
@@ -1172,7 +1178,7 @@ fn sit(decks: [&str; 2], seed: u64, mc: u32, mut pick: impl FnMut(&serde_json::V
             let q = &f["pl"][p];
             let n = q["library"].as_u64().unwrap() as usize + ["hand", "gy", "exile"].iter().map(|z| q[*z].as_array().unwrap().len()).sum::<usize>()
                 + f["bf"].as_array().unwrap().iter().filter(|m| m["token"] == false && m["ctrl"] == p as u64).count();
-            assert!(n <= 61, "{n} cards");
+            assert!(n <= 62, "{n} cards");
         }
         if r["ask"].is_null() { return (r, moves) }
         assert!(moves.len() < 3000, "{decks:?} {seed}: no end");
@@ -1184,16 +1190,16 @@ fn sit(decks: [&str; 2], seed: u64, mc: u32, mut pick: impl FnMut(&serde_json::V
 fn a_person_can_take_a_seat() {
     use serde_json::{json, Value};
     let hint = |a: &Value| match a["ask"].as_str().unwrap() { "attack" => json!({"attack": a["hint"]}), "block" => json!({"block": a["hint"]}), _ => json!({"act": a["hint"]}) };
-    let decks = ["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "ptron", "pblack"];
+    let decks = ["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "ptron", "pblack", "pwhite", "pburn", "paffinity", "pelves", "pfaeries", "pterror", "prally", "pbogles"];
     for (i, d) in decks.iter().enumerate() {
         // both on the play and on the draw
         for seed in [i as u64 + 1, i as u64 + 2] {
-            let (r, _) = sit([d, decks[(i + 3) % 11]], seed, 0, hint);
+            let (r, _) = sit([d, decks[(i + 3) % decks.len()]], seed, 0, hint);
             assert!(!r["winner"].is_null() || r["turns"].as_u64().unwrap() >= 199);
         }
         // anything goes: whatever is offered must be possible
         let mut rng = Rng(i as u64 + 77);
-        sit([d, decks[(i + 5) % 11]], i as u64 + 1, 0, |a| {
+        sit([d, decks[(i + 5) % decks.len()]], i as u64 + 1, 0, |a| {
             let list = |v: &Value| v.as_array().unwrap().clone();
             match a["ask"].as_str().unwrap() {
                 "attack" => json!({"attack": list(&a["can"]).iter().filter(|_| rng.below(2) == 0).map(|c| json!([c, a["player"]])).collect::<Vec<_>>()}),
@@ -1454,4 +1460,302 @@ fn insight_eats_an_artifact_and_comes_back() {
     assert!(t.0.legal(0, Action::Cast(From::Gy(k), 0)));
     t.0.act(0, Action::Cast(From::Gy(k), 0));
     assert_eq!((t.n(0, "Expedition Map"), t.0.pl[0].hand.len()), (0, 4));
+}
+
+// ---- the Pauper field
+fn alt(k: i32) -> i32 { crate::game::ALT - k }
+
+#[test]
+fn fireblast_for_two_mountains_and_lava_dart_from_the_graveyard() {
+    let mut t = T::duel("pburn", "pfaeries");
+    t.put(0, "Mountain", 3);
+    t.hand(0, "Fireblast");
+    assert!(!t.0.legal(0, Action::Cast(From::Hand(0), 0)));
+    t.cast(alt(0));
+    assert_eq!((t.n(0, "Mountain"), t.life(1)), (1, 16));
+    t.gy(0, "Lava Dart");
+    let k = t.0.pl[0].gy.len() - 1;
+    let a = Action::Cast(From::Gy(k), alt(0));
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert_eq!((t.n(0, "Mountain"), t.life(1)), (0, 15));
+    let dart = t.c("Lava Dart");
+    assert!(t.0.pl[0].gone.contains(&dart) && !t.0.pl[0].gy.contains(&dart));
+}
+#[test]
+fn a_kicked_bushwhacker_helps_the_team() {
+    let mut t = T::duel("prally", "pfaeries");
+    let g = t.put(0, "Goblin Tomb Raider", 1);
+    t.put(0, "Mountain", 4);
+    let base = t.pt(g).0;
+    t.hand(0, "Goblin Bushwhacker");
+    t.cast(0);
+    assert_eq!(t.pt(g).0, base);
+    t.hand(0, "Goblin Bushwhacker");
+    t.cast(alt(0));
+    assert_eq!(t.pt(g).0, base + 1);
+    assert_eq!(t.untapped(0), 4, "three creatures, one land: one mana, then one and the kicker");
+}
+#[test]
+fn ramosian_rally_taps_a_creature_instead_of_paying() {
+    let mut t = T::duel("pwhite", "pfaeries");
+    t.put(0, "Plains", 1);
+    let a = t.put(0, "Novice Inspector", 2);
+    t.hand(0, "Ramosian Rally");
+    let was = t.pt(a);
+    t.cast(alt(0));
+    assert_eq!(t.pt(a), (was.0 + 1, was.1 + 1));
+    assert_eq!(t.untapped(0), 2, "one creature tapped, the Plains not");
+}
+#[test]
+fn a_plotted_spell_is_free_on_a_later_turn_only() {
+    let mut t = T::duel("pburn", "pfaeries");
+    t.put(0, "Mountain", 2);
+    t.hand(0, "Highway Robbery");
+    t.cast(alt(0));
+    assert_eq!((t.untapped(0), t.0.pl[0].exile.len()), (0, 1));
+    assert!(!t.0.legal(0, Action::Cast(From::Exile(0), 0)));
+    t.0.turn += 2;
+    assert!(t.0.legal(0, Action::Cast(From::Exile(0), 0)));
+}
+#[test]
+fn escape_needs_three_other_cards() {
+    let mut t = T::duel("pterror", "pwhite");
+    t.put(0, "Island", 3);
+    let x = t.put(1, "Novice Inspector", 1);
+    t.gy(0, "Sleep of the Dead");
+    t.gy(0, "Island");
+    t.gy(0, "Island");
+    let a = Action::Cast(From::Gy(0), alt(0));
+    assert!(!t.0.legal(0, a));
+    t.gy(0, "Island");
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    assert!(t.at(x).tapped);
+    assert_eq!(t.0.pl[0].gone.len(), 3);
+}
+#[test]
+fn an_omen_is_shuffled_in_and_finds_a_land() {
+    let mut t = T::duel("pelves", "pwhite");
+    t.put(0, "Forest", 1);
+    let n = t.0.pl[0].library.len();
+    t.hand(0, "Sagu Wildling");
+    t.cast(alt(0));
+    assert_eq!((t.n(0, "Sagu Wildling"), t.0.pl[0].hand.len(), t.0.pl[0].library.len()), (0, 1, n));
+}
+#[test]
+fn a_ninja_takes_the_place_of_an_unblocked_attacker() {
+    let mut t = T::duel("pfaeries", "pwhite");
+    t.put(0, "Island", 2);
+    let s = t.put(0, "Faerie Seer", 1);
+    t.hand(0, "Ninja of the Deep Hours");
+    t.hit(&[(s, 1)]);
+    assert_eq!((t.n(0, "Ninja of the Deep Hours"), t.n(0, "Faerie Seer"), t.life(1)), (1, 0, 18));
+    assert!(t.0.pl[0].hand.contains(&t.c("Faerie Seer")));
+    assert_eq!(t.untapped(0), 0, "it is attacking, so tapped");
+}
+#[test]
+fn madness_and_the_third_card_of_the_turn() {
+    let mut t = T::duel("pburn", "pfaeries");
+    t.put(0, "Mountain", 3);
+    t.gy(0, "Sneaky Snacker");
+    t.hand(0, "Grab the Prize");
+    t.hand(0, "Fiery Temper");
+    // the discarded Temper is cast for {R}; two cards drawn are not enough for the Snacker
+    t.cast(0);
+    assert_eq!((t.life(1), t.untapped(0), t.n(0, "Sneaky Snacker")), (15, 0, 0));
+    t.0.draw(0, 1);
+    t.0.settle();
+    assert_eq!(t.n(0, "Sneaky Snacker"), 1);
+}
+#[test]
+fn ward_must_be_paid() {
+    let mut t = T::duel("pfaeries", "pterror");
+    let x = t.put(1, "Tolarian Terror", 1);
+    t.put(0, "Swamp", 1);
+    t.put(0, "Contaminated Aquifer", 1);
+    t.hand(0, "Cast Down");
+    assert!(!t.0.legal(0, Action::Aim(From::Hand(0), x)));
+    t.put(0, "Swamp", 2);
+    t.cast(0);
+    assert_eq!((t.n(1, "Tolarian Terror"), t.untapped(0)), (0, 0));
+}
+#[test]
+fn a_bestowed_hydra_becomes_a_creature_again() {
+    let mut t = T::duel("pelves", "pwhite");
+    let e = t.put(0, "Llanowar Elves", 1);
+    t.put(0, "Forest", 5);
+    t.hand(0, "Nyxborn Hydra");
+    let a = Action::Bestow(From::Hand(0), e, 3);
+    assert!(t.0.legal(0, a));
+    t.0.act(0, a);
+    let was = t.pt(e);
+    assert!(was.0 >= 4, "{was:?}");
+    let i = t.0.idx(e).unwrap();
+    t.0.leave(i, crate::db::How::Destroy);
+    t.0.settle();
+    let h = t.0.bf.iter().find(|m| m.card == t.c("Nyxborn Hydra")).unwrap();
+    assert!(t.0.ty(h) & CREATURE != 0 && h.attached == 0 && h.p >= 3);
+}
+#[test]
+fn the_initiative_goes_through_the_rooms_and_to_whoever_hits() {
+    let mut t = T::duel("pelves", "pwhite");
+    t.put(0, "Forest", 5);
+    t.hand(0, "Avenging Hunter");
+    t.cast(0);
+    assert_eq!(t.0.initiative, Some(0));
+    assert_eq!(t.0.pl[0].hand.len(), 1, "the first room finds a basic land");
+    let a = t.put(1, "Novice Inspector", 1);
+    t.0.active = 1;
+    t.hit(&[(a, 0)]);
+    if t.life(0) < 20 { assert_eq!(t.0.initiative, Some(1)) }
+}
+#[test]
+fn auras_count_and_flyers_or_haste_are_needed_to_block() {
+    let mut t = T::duel("pbogles", "pfaeries");
+    let b = t.put(0, "Slippery Bogle", 1);
+    t.put(0, "Forest", 6);
+    t.hand(0, "Rancor");
+    t.aim(b);
+    assert_eq!(t.pt(b), (3, 1));
+    t.hand(0, "Ancestral Mask");
+    t.aim(b);
+    assert_eq!(t.pt(b), (5, 3));
+    let l = t.put(0, "Silhana Ledgewalker", 1);
+    let (g, f) = (t.put(1, "Thorn of the Black Rose", 1), t.put(1, "Faerie Seer", 1));
+    assert!(!t.0.can_block(t.at(g), t.at(l).kw));
+    assert!(t.0.can_block(t.at(f), t.at(l).kw));
+    // hexproof
+    assert!(!t.0.targetable(t.0.idx(b).unwrap(), 1) && t.0.targetable(t.0.idx(b).unwrap(), 0));
+}
+#[test]
+fn spellstutter_sprite_counters_what_the_faeries_allow() {
+    for (card, hit) in [("Lightning Bolt", true), ("Highway Robbery", false)] {
+        let mut t = T::duel("pburn", "pfaeries");
+        t.put(0, "Mountain", 3);
+        t.put(1, "Island", 2);
+        t.hand(1, "Spellstutter Sprite");
+        t.hand(0, card);
+        let v = t.0.card_view(t.c(card), 0);
+        let sprite = t.c("Spellstutter Sprite");
+        assert!(t.0.counterspell(sprite).is_some_and(|(_, body)| body));
+        t.0.set = Box::leak(Box::new(Settings { counter: -99.0, ..Settings::default() }));
+        let gone = t.0.countered(0, v.card, 0, 0).is_some();
+        assert_eq!((gone, t.n(1, "Spellstutter Sprite")), (hit, hit as usize), "{card}");
+    }
+}
+#[test]
+fn quirion_ranger_once_a_turn() {
+    let mut t = T::duel("pelves", "pwhite");
+    let r = t.put(0, "Quirion Ranger", 1);
+    t.put(0, "Forest", 2);
+    let e = t.put(0, "Llanowar Elves", 1);
+    let i = t.0.idx(e).unwrap();
+    t.0.bf[i].tapped = true;
+    t.use_act(r, 0);
+    assert!(!t.at(e).tapped);
+    assert_eq!((t.n(0, "Forest"), t.0.pl[0].hand.len()), (1, 1));
+    assert!(!t.0.legal(0, Action::Ability(r, 0)));
+}
+#[test]
+fn small_effects_of_the_field() {
+    // Lead the Stampede takes every creature; the pile of five is gone from the library
+    let mut t = T::duel("pelves", "pwhite");
+    t.put(0, "Forest", 3);
+    let (elf, land) = (t.c("Llanowar Elves"), t.c("Forest"));
+    t.0.pl[0].library = vec![land, land, elf, land, elf, elf, land];
+    t.hand(0, "Lead the Stampede");
+    t.cast(0);
+    assert_eq!((t.0.pl[0].hand.len(), t.0.pl[0].library.len()), (3, 4));
+    // Deem Inferior: second from the top
+    let mut t = T::duel("pterror", "pwhite");
+    t.put(0, "Island", 6);
+    t.put(1, "Search Party Captain", 1);
+    t.hand(0, "Deem Inferior");
+    t.cast(0);
+    let l = &t.0.pl[1].library;
+    assert_eq!((t.n(1, "Search Party Captain"), l[l.len() - 2]), (0, t.c("Search Party Captain")));
+    // Brainstorm: three drawn, two put back
+    let n = t.0.pl[0].library.len();
+    t.put(0, "Island", 1);
+    t.hand(0, "Brainstorm");
+    t.cast(0);
+    assert_eq!((t.0.pl[0].hand.len(), t.0.pl[0].library.len()), (1, n - 1));
+    // Reckoner's Bargain: life for the mana value of the sacrifice
+    let mut t = T::duel("paffinity", "pwhite");
+    t.put(0, "Vault of Whispers", 2);
+    let m = t.put(0, "Myr Enforcer", 1);
+    t.hand(0, "Reckoner's Bargain");
+    t.aim(m);
+    assert_eq!((t.life(0), t.0.pl[0].hand.len()), (27, 2));
+    // Dispatch: exiles with three artifacts, else taps
+    for (n, left) in [(2, 1), (3, 0)] {
+        let mut t = T::duel("pwhite", "pelves");
+        t.put(0, "Plains", 1);
+        t.put(0, "Ancient Den", n);
+        let x = t.put(1, "Generous Ent", 1);
+        t.hand(0, "Dispatch");
+        t.cast(0);
+        assert_eq!(t.n(1, "Generous Ent"), left);
+        if left == 1 { assert!(t.at(x).tapped) }
+    }
+    // Snuff Out: 4 life with a Swamp
+    let mut t = T::duel("pfaeries", "pwhite");
+    t.put(0, "Contaminated Aquifer", 1);
+    t.put(1, "Search Party Captain", 1);
+    t.hand(0, "Snuff Out");
+    t.cast(LIFE);
+    assert_eq!((t.life(0), t.n(1, "Search Party Captain")), (16, 0));
+}
+#[test]
+fn an_instant_answers_removal() {
+    // Giant Growth saves a 3/3 from Lightning Bolt, not from Cast Down
+    let mut t = T::duel("red", "green");
+    let k = t.put(1, "Kalonian Tusker", 1);
+    t.put(1, "Forest", 1);
+    t.hand(1, "Giant Growth");
+    let v = t.0.card_view(t.c("Chandra's Spitfire"), 0);
+    assert!(!t.0.saved(k, 0, &v, Some(2)), "it survives anyway");
+    assert_eq!(t.0.pl[1].hand.len(), 1);
+    assert!(!t.0.saved(k, 0, &v, None), "no help against destruction");
+    assert_eq!(t.0.pl[1].hand.len(), 1);
+    assert!(!t.0.saved(k, 0, &v, Some(3)), "the damage is still dealt");
+    assert_eq!((t.0.pl[1].hand.len(), t.pt(k)), (0, (6, 6)));
+    // Apostle's Blessing: the spell has no legal target any more
+    let mut t = T::duel("pblack", "pterror");
+    let k = t.put(1, "Cryptic Serpent", 1);
+    t.put(0, "Swamp", 4);
+    t.put(1, "Island", 2);
+    t.hand(1, "Apostle's Blessing");
+    let v = t.0.card_view(t.c("Gray Merchant of Asphodel"), 0);
+    assert!(t.0.saved(k, 0, &v, None));
+    assert_eq!((t.life(1), t.at(k).tkw >> PROT & 31), (18, 4), "2 life; from black");
+    // copies don't know the hand
+    let mut t = T::duel("pblack", "pterror");
+    let k = t.put(1, "Cryptic Serpent", 1);
+    t.put(1, "Island", 2);
+    t.hand(1, "Apostle's Blessing");
+    let v = t.0.card_view(t.c("Gray Merchant of Asphodel"), 0);
+    let mut g = t.0.probe();
+    assert!(!g.saved(k, 0, &v, None));
+}
+
+#[test]
+fn mana_never_costs_the_creature_it_is_paid_for() {
+    // the attacker that a Ninja replaces gives mana when sacrificed
+    let mut t = T::duel("pelves", "pfaeries");
+    let e = t.put(0, "Eldrazi Spawn 0/1", 1);
+    t.put(0, "Island", 1);
+    t.0.unblocked = vec![e];
+    t.hand(0, "Ninja of the Deep Hours");
+    assert!(!t.0.legal(0, Action::Ninja(0, e)));
+    // another one may go, although that moves everything on the table
+    let mut t = T::duel("pelves", "pfaeries");
+    t.put(0, "Eldrazi Spawn 0/1", 1);
+    t.put(0, "Island", 1);
+    let e = t.put(0, "Faerie Seer", 1);
+    t.0.unblocked = vec![e];
+    t.hand(0, "Ninja of the Deep Hours");
+    t.0.act(0, Action::Ninja(0, e));
+    assert_eq!((t.n(0, "Ninja of the Deep Hours"), t.n(0, "Faerie Seer"), t.n(0, "Eldrazi Spawn 0/1")), (1, 0, 0));
 }

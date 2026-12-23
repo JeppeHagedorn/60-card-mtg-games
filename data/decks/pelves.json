@@ -1,0 +1,30 @@
+{
+ "name": "Elves: mana and big creatures",
+ "tribe": "",
+ "cards": {
+  "Avenging Hunter": 4,
+  "Elvish Mystic": 3,
+  "Forest": 11,
+  "Fyndhorn Elves": 3,
+  "Generous Ent": 4,
+  "Gingerbread Cabin": 1,
+  "Lead the Stampede": 4,
+  "Llanowar Elves": 3,
+  "Masked Vandal": 4,
+  "Nyxborn Hydra": 4,
+  "Priest of Titania": 4,
+  "Quirion Ranger": 4,
+  "Sagu Wildling": 3,
+  "Timberwatch Elf": 4,
+  "Winding Way": 4
+ },
+ "format": "pauper",
+ "source": "Raffaele Squeglia, 1st, LPCaserta Road to Paupergeddon, 21 Dec 2026, via MTGTop8",
+ "sideboard": {
+  "Faerie Macabre": 3,
+  "Monstrous Emergence": 4,
+  "Primordial Pachyderm": 4,
+  "Scattershot Archer": 2,
+  "Viridian Longbow": 2
+ }
+}

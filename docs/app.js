@@ -1,12 +1,12 @@
-import { Table, setImages, img, artist } from "./table.js?v=dd3b3fde68";
-import { Seat } from "./seat.js?v=dd3b3fde68";
+import { Table, setImages, img, artist } from "./table.js?v=b450bd5e3f";
+import { Seat } from "./seat.js?v=b450bd5e3f";
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const pct = x => (100 * x).toFixed(0);
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 // ---- engine
-const workers = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) }, () => new Worker("worker.js?v=dd3b3fde68"));
+const workers = Array.from({ length: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) }, () => new Worker("worker.js?v=b450bd5e3f"));
 const waiting = new Map();
 let nextId = 1;
 for (const w of workers) {
@@ -24,7 +24,7 @@ const FORMATS = { beginner: { name: "Beginner decks", start: ["white", "green"] 
 let format = "beginner", all_;
 let meta, tables, pilotTable = "strong", deckTable = "original";
 const ADJUSTED = { white: "white3", black: "black2", blue: "blue2", bant: "bant2" };
-const FACE = { green: "Ghalta, Primal Hunger", red: "Chandra's Spitfire", white: "Knight-Captain of Eos", black: "Doom Whisperer", blue: "Jace, Unraveler of Secrets", golgari: "Vraska the Unseen", orzhov: "Liliana, Death's Majesty", izzet: "Haughty Djinn", bant: "Axebane Guardian", white2: "Darien, King of Kjeldor", white3: "Darien, King of Kjeldor", black2: "Doom Whisperer", blue2: "Cryptic Serpent", bant2: "Wall of Omens", bant3: "Hover Barrier", ptron: "Urza's Tower", pblack: "Gray Merchant of Asphodel" };
+const FACE = { green: "Ghalta, Primal Hunger", red: "Chandra's Spitfire", white: "Knight-Captain of Eos", black: "Doom Whisperer", blue: "Jace, Unraveler of Secrets", golgari: "Vraska the Unseen", orzhov: "Liliana, Death's Majesty", izzet: "Haughty Djinn", bant: "Axebane Guardian", white2: "Darien, King of Kjeldor", white3: "Darien, King of Kjeldor", black2: "Doom Whisperer", blue2: "Cryptic Serpent", bant2: "Wall of Omens", bant3: "Hover Barrier", ptron: "Urza's Tower", pblack: "Gray Merchant of Asphodel", pwhite: "Leonardo, Big Brother", pburn: "Guttersnipe", paffinity: "Myr Enforcer", pelves: "Priest of Titania", pfaeries: "Spellstutter Sprite", pterror: "Tolarian Terror", prally: "Goblin Bushwhacker", pbogles: "Slippery Bogle" };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const mine = () => meta.decks.filter(d => d.format === format);
 const options = slug => { const o = l => l.map(d => `<option value="${d.slug}" ${d.slug === slug ? "selected" : ""}>${esc(label(d)[0])}</option>`).join(""), old = d => !/\d$/.test(d.slug); if (mine().every(old)) return o(mine()); return `<optgroup label="Original decks">${o(mine().filter(old))}</optgroup><optgroup label="Adjusted decks">${o(mine().filter(d => !old(d)))}</optgroup>`; };
@@ -170,16 +170,16 @@ $("#boxes").onchange = e => { sides[+e.target.dataset.k] = { slug: e.target.valu
 function drawSides(open = [false, false]) {
   drawBoxes();
   document.querySelectorAll(".side").forEach((el, k) => {
-    const s = sides[k], base = deck(s.slug), cards = list(k), total = Object.values(cards).reduce((a, b) => a + b, 0);
+    const s = sides[k], base = deck(s.slug), cards = list(k), sum = o => Object.values(o).reduce((a, b) => a + b, 0), total = sum(cards), size = sum(base.cards);
     const names = [...new Set([...Object.keys(base.cards), ...Object.keys(cards)])].sort((a, b) => isLand(a) - isLand(b) || a.localeCompare(b));
     const many = Object.entries(cards).filter(([n, c]) => c > 4 && !/Basic/.test(meta.cards[n].type)).map(x => x[0]);
     el.innerHTML = `<select aria-label="Deck ${k + 1}">${options(s.slug)}</select>
-      <p class="plan">${esc(cap(label(base)[1]))}</p>
+      <p class="plan">${esc(cap(label(base)[1]))}${base.source ? `<br><small>List: ${esc(base.source)}</small>` : ""}</p>
       <details ${open[k] ? "open" : ""}><summary>${s.cards ? "Edited list" : "Card list"}, ${total} cards</summary>
       <ul class="list">${names.map(n => `<li class="${(cards[n] || 0) !== (base.cards[n] || 0) ? "changed" : ""}"><button class="pm" data-d="-1" data-n="${esc(n)}" aria-label="One less ${esc(n)}">−</button><span class="n">${cards[n] || 0}</span><button class="pm" data-d="1" data-n="${esc(n)}" aria-label="One more ${esc(n)}">+</button>${name(n)}<span class="cost">${cost(meta.cards[n].cost)}</span></li>`).join("")}</ul>
       ${base.sideboard ? `<h4>Sideboard, not used here</h4><ul class="list">${Object.entries(base.sideboard).map(([n, c]) => `<li><span class="n">${c}</span><a class="name" href="https://scryfall.com/search?q=${encodeURIComponent('!"' + n + '"')}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join("")}</ul>` : ""}
       <div class="edit"><input type="text" list="pool" placeholder="Add a card (decks and maybeboards)" aria-label="Add a card">${s.cards ? `<button data-reset>Undo changes</button>` : ""}</div>
-      ${total !== 60 || many.length ? `<p class="warn">${total !== 60 ? `${total} cards instead of 60. ` : ""}${many.length ? `More than four: ${esc(many.join(", "))}.` : ""}</p>` : ""}</details>`;
+      ${total !== size || many.length ? `<p class="warn">${total !== size ? `${total} cards instead of ${size}. ` : ""}${many.length ? `More than four: ${esc(many.join(", "))}.` : ""}</p>` : ""}</details>`;
   });
 }
 document.querySelector(".sides").addEventListener("change", e => {
@@ -471,7 +471,7 @@ $("#life").onclick = e => { const t = e.target.dataset?.turn; if (t != null) jum
 // ---- start
 try {
   let pics;
-  [meta, all_, pics] = await Promise.all([ask({ cmd: "meta" }), ...["matrix.json?v=dd3b3fde68", "images.json?v=dd3b3fde68"].map(f => fetch(f).then(r => r.json()))]);
+  [meta, all_, pics] = await Promise.all([ask({ cmd: "meta" }), ...["matrix.json?v=b450bd5e3f", "images.json?v=b450bd5e3f"].map(f => fetch(f).then(r => r.json()))]);
   setImages(pics);
   const pool = document.createElement("datalist"); pool.id = "pool";
   pool.innerHTML = Object.keys(meta.cards).filter(n => meta.pool.includes(n) || meta.decks.some(d => d.cards[n])).sort().map(n => `<option value="${esc(n)}">`).join("");

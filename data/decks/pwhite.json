@@ -1,0 +1,28 @@
+{
+ "name": "White: weenies",
+ "tribe": "",
+ "cards": {
+  "Ancient Den": 4,
+  "Clowning Around": 4,
+  "Dispatch": 4,
+  "Guardians' Pledge": 2,
+  "Leonardo, Big Brother": 4,
+  "Magitek Infantry": 4,
+  "Mechanized Ninja Cavalry": 4,
+  "Novice Inspector": 4,
+  "Plains": 15,
+  "Ramosian Rally": 3,
+  "Salt Road Packbeast": 4,
+  "Search Party Captain": 4,
+  "Thraben Inspector": 4
+ },
+ "format": "pauper",
+ "source": "Akileo, 1st, Challenger #5 (Infinity420), 21 Dec 2026, via MTGTop8",
+ "sideboard": {
+  "Dust to Dust": 4,
+  "Hallow": 3,
+  "Peach Garden Oath": 2,
+  "Relic of Progenitus": 3,
+  "Thraben Charm": 3
+ }
+}

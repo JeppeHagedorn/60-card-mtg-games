@@ -25,11 +25,16 @@ pub struct Mc {
 /// A play must improve the score by this much.
 pub const EPS: f32 = 0.05;
 
+/// The colours of a mana ability.
+fn colour_mask(c: &str) -> u8 {
+    if c == "any" { return 31 }
+    COLORS.iter().enumerate().filter(|(_, x)| c.contains(**x)).fold(0, |a, (i, _)| a | 1 << i)
+}
 /// An attacker's power, weighed by how well it gets through.
-fn punch(p: i32, k: u32) -> f32 {
+fn punch(p: i32, k: Keys) -> f32 {
     let mut p = p.max(0) as f32;
     if k & CANT_ATTACK != 0 || (k & DEFENDER != 0 && k & CAN_ATTACK == 0) { p *= 0.4 }
-    if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & SHADOW != 0 { p *= 1.5 } else if k >> PROT & 31 != 0 || k & THREE_BLOCKERS != 0 { p *= 1.35 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
+    if k & FLYING != 0 { p *= 1.3 } else if k & UNBLOCKABLE != 0 { p *= 1.5 } else if k & SHADOW != 0 { p *= 1.5 } else if k & (BY_FLYERS | BY_HASTE) != 0 { p *= 1.4 } else if k >> PROT & 31 != 0 || k & THREE_BLOCKERS != 0 { p *= 1.35 } else if k & (TRAMPLE | MENACE) != 0 { p *= 1.15 }
     if k & DOUBLE != 0 { p *= 1.6 } else if k & FIRST != 0 { p *= 1.1 }
     if k & LIFELINK != 0 { p *= 1.3 }
     if k & INFECT != 0 { p *= 1.5 }
@@ -107,6 +112,11 @@ impl Game {
             .map(|x| { let d = self.def(x.1.card); let v = 1.0 + punch(d.p, d.kw) + 0.4 * d.t as f32 + d.engine; if x.1.ctrl == self.bf[i].ctrl { -v } else { v } }).sum::<f32>();
         mana + held + if d.types & PLANESWALKER != 0 { self.walker_value(&self.bf[i]) } else if self.ty(&self.bf[i]) & CREATURE != 0 { self.creature_value(i) } else if d.token { 1.0 } else { d.engine }
     }
+    /// The deck has no source of a colour this needs: it is only there for its other uses.
+    fn never(&self, p: u8, c: CardId) -> bool {
+        let (d, makes) = (self.def(c), self.deck(p).makes);
+        (0..5).any(|k| d.cost.c[k] > 0 && makes >> k & 1 == 0)
+    }
     /// What a card in hand is worth.
     fn hand_value(&self, p: u8, c: CardId, lands: i32, mana: i32) -> f32 {
         let d = self.def(c);
@@ -152,6 +162,13 @@ impl Game {
             let (b, h) = self.set_count(p);
             v += 2.0 * b as f32 + 1.2 * h as f32;
         }
+        // a colour that the hand needs and no permanent gives
+        let id = self.deck(p).colors & self.deck(p).makes;
+        if id.count_ones() > 1 {
+            let have = self.bf.iter().filter(|m| m.ctrl == p).flat_map(|m| &self.def(m.card).r.mana).fold(0u8, |a, m| a | colour_mask(&m.c));
+            let need = q.hand.iter().map(|&c| &self.def(c).cost).fold(0u8, |a, k| (0..5).fold(a, |a, i| if k.c[i] > 0 { a | 1 << i } else { a }));
+            v -= 1.5 * (id & need & !have).count_ones() as f32;
+        }
         let mut seen = lands;
         for (k, &c) in q.hand.iter().enumerate() {
             let w = self.hand_value(p, c, seen, mana);
@@ -161,7 +178,7 @@ impl Game {
         for e in &q.exile {
             let d = self.def(e.card);
             let now = if d.types & LAND != 0 { q.land_drops > 0 } else { d.mv <= self.mana_available(p) };
-            if e.until > self.turn { v += 1.3 } else if now && self.active == p { v += 1.2 }
+            if e.free { v += 2.4 } else if e.until > self.turn { v += 1.3 } else if now && self.active == p { v += 1.2 }
         }
         // mana that is still there may pay for something; floating mana is about to be lost
         v += 0.25 * q.pool.iter().sum::<i32>().min(12) as f32 * (self.active == p) as u8 as f32;
@@ -171,7 +188,7 @@ impl Game {
         if self.active == p {
             if q.land_drops > 0 && q.hand.iter().any(|&c| self.def(c).types & LAND != 0) { v += 0.8 }
             // mana held back for a counterspell
-            let ready = |&c: &CardId| self.def(c).r.spell.iter().any(|f| matches!(f, Fx::Counter { .. })) && self.can_pay(p, &self.def(c).cost, None, 0);
+            let ready = |&c: &CardId| self.counterspell(c).is_some() && self.can_pay(p, &self.def(c).cost, None, 0);
             if q.hand.iter().any(ready) { v += self.set.hold }
         }
         if let Some(w) = self.deck(p).wish { v += self.set.wish * [0.0, 0.5, 2.0, 5.0, 12.0][self.zones(p, w)] }
@@ -179,6 +196,8 @@ impl Game {
         v -= 0.1 * (30 - q.library.len() as i32).max(0) as f32;
         if q.library.is_empty() { v *= 0.1 }
         if self.monarch == Some(p) { v += 4.0 }
+        if self.initiative == Some(p) { v += 5.0 }
+        for &c in &q.gy { v += self.def(c).r.in_gy }
         v
     }
     /// How much each opponent's position counts against p (sums to 1).
@@ -189,16 +208,17 @@ impl Game {
         if s > 0.0 { for x in &mut w { *x /= s } }
         w
     }
-    pub fn can_block(&self, b: &Perm, a_kw: u32) -> bool {
+    pub fn can_block(&self, b: &Perm, a_kw: Keys) -> bool {
         self.ty(b) & CREATURE != 0 && !b.tapped && b.kw & CANT_BLOCK == 0 && a_kw & UNBLOCKABLE == 0
             && (a_kw & FLYING == 0 || b.kw & (FLYING | REACH) != 0) && a_kw >> PROT & 31 & self.colours(b) == 0 && a_kw & SHADOW == b.kw & SHADOW
+            && (a_kw & BY_FLYERS == 0 || b.kw & FLYING != 0) && (a_kw & BY_HASTE == 0 || b.kw & HASTE != 0)
     }
     /// The damage opponents could do before p's next turn, against p's untapped creatures.
     fn danger(&self, p: u8) -> f32 {
         let life = self.pl[p as usize].life.max(1) as f32;
         let (mut total, mut worst) = (0.0f32, 0.0f32);
         for q in self.opps(p) {
-            let mut att: Vec<(i32, u32)> = self.bf.iter()
+            let mut att: Vec<(i32, Keys)> = self.bf.iter()
                 .filter(|m| m.ctrl == q && self.ty(m) & CREATURE != 0 && m.kw & (CANT_ATTACK | DEFENDER) == 0 && m.p > 0)
                 .map(|m| (m.p * if m.kw & DOUBLE != 0 { 2 } else { 1 } * if m.kw & INFECT != 0 { 2 } else { 1 }, m.kw)).collect();
             att.sort_by_key(|a| -a.0);
@@ -233,6 +253,8 @@ impl Game {
         let held = h.iter().filter(|&&c| self.def(c).types & LAND != 0).count() as i32;
         let q = &self.pl[p as usize];
         let v = |c: CardId| if self.def(c).r.all_zones && !q.gy.contains(&c) && h.iter().filter(|&&x| x == c).count() >= 2 { -1.0 }
+            else if self.def(c).r.madness.as_ref().map_or(false, |k| self.can_pay(p, k, None, 0)) { -0.5 }
+            else if self.def(c).r.in_gy > 0.0 { self.hand_value(p, c, lands, mana) - self.def(c).r.in_gy }
             else if self.def(c).r.flashback.is_some() && self.def(c).types & LAND == 0 { 0.6 * self.hand_value(p, c, lands, mana) }
             else if self.def(c).types & LAND != 0 { self.hand_value(p, c, lands + held - 1, mana) } else { self.hand_value(p, c, lands, mana) + 0.01 * self.def(c).mv as f32 };
         (0..h.len()).min_by(|&a, &b| v(h[a]).total_cmp(&v(h[b])))
@@ -242,7 +264,9 @@ impl Game {
         let Some(k) = self.worst_card(p) else { return false };
         if self.pl[p as usize].library.len() < 8 { return false }
         let mana = self.mana_available(p).max(self.lands(p));
-        self.hand_value(p, self.pl[p as usize].hand[k], self.lands(p), mana) < 1.4 * draw as f32
+        let c = self.pl[p as usize].hand[k];
+        if self.def(c).r.madness.as_ref().map_or(false, |k| self.can_pay(p, k, None, 0)) { return true }
+        self.hand_value(p, c, self.lands(p), mana) - self.def(c).r.in_gy < 1.4 * draw as f32
     }
     /// How much p wants this card next (land counts include the hand).
     pub fn want(&self, p: u8, c: CardId) -> f32 {
@@ -281,9 +305,14 @@ impl Game {
     }
     /// The permanent p misses least. `id`: the source, for "another".
     pub fn pick_sacrifice(&self, p: u8, f: Option<&Filter>, id: u32) -> Option<u32> {
-        let v = |i: usize| self.perm_value(i) - if self.def(self.bf[i].card).trig_mask & (1 << Ev::DieSelf as u32 | 1 << Ev::LeaveSelf as u32 | 1 << Ev::GraveSelf as u32) != 0 { 2.0 } else { 0.0 };
+        let v = |i: usize| self.spare(i);
         (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && f.map_or(self.ty(&self.bf[i]) & CREATURE != 0, |f| self.fits(f, &self.view(i), p, id)))
             .min_by(|&a, &b| v(a).total_cmp(&v(b))).map(|i| self.bf[i].id)
+    }
+    /// What sacrificing it costs: less if that sets something off, or if it is a tapped land.
+    pub fn spare(&self, i: usize) -> f32 {
+        self.perm_value(i) - if self.def(self.bf[i].card).trig_mask & (1 << Ev::DieSelf as u32 | 1 << Ev::LeaveSelf as u32 | 1 << Ev::GraveSelf as u32) != 0 { 2.0 } else { 0.0 }
+            - if self.bf[i].tapped && self.def(self.bf[i].card).types & LAND != 0 { 0.1 } else { 0.0 }
     }
     /// The best fight between one of p's creatures (with this bonus) and an opponent's.
     pub fn pick_fight(&self, p: u8, bp: i32, bt: i32) -> Option<(usize, usize)> {
@@ -295,7 +324,7 @@ impl Game {
             for b in 0..self.bf.len() {
                 let y = &self.bf[b];
                 if y.ctrl == p || self.ty(y) & CREATURE == 0 || !self.targetable(b, p) { continue }
-                let kills = |n: i32, k: u32, z: &Perm, t: i32| z.kw & INDESTRUCTIBLE == 0 && n > 0 && (k & DEATHTOUCH != 0 || n + z.dmg >= t);
+                let kills = |n: i32, k: Keys, z: &Perm, t: i32| z.kw & INDESTRUCTIBLE == 0 && n > 0 && (k & DEATHTOUCH != 0 || n + z.dmg >= t);
                 let v = if kills(x.p + bp, x.kw, y, y.t) { (w[y.ctrl as usize] + 0.15) * self.perm_value(b) } else { 0.0 }
                     - if kills(y.p, y.kw, x, x.t + bt) { self.perm_value(a) } else { 0.0 };
                 if best.map_or(true, |z| v > z.0) { best = Some((v, a, b)) }
@@ -325,10 +354,11 @@ impl Game {
     pub fn targetable(&self, i: usize, by: u8) -> bool {
         // protection stops spells of its colour only; a deck of just that colour has no others
         let prot = self.bf[i].kw >> PROT & 31;
-        self.bf[i].ctrl == by || (self.bf[i].kw & HEXPROOF == 0 && (prot == 0 || self.deck(by).colors as u32 & !prot != 0))
+        self.bf[i].ctrl == by || (self.bf[i].kw & HEXPROOF == 0 && (prot == 0 || self.deck(by).colors as Keys & !prot != 0)
+            && (self.def(self.bf[i].card).r.ward == 0 || self.mana_available(by) >= self.def(self.bf[i].card).r.ward))
     }
-    pub fn colours(&self, m: &Perm) -> u32 {
-        self.def(m.card).colors as u32
+    pub fn colours(&self, m: &Perm) -> Keys {
+        self.def(m.card).colors as Keys
     }
     /// The colour p wants protection from: that of the opponents' creatures in play, then of their cards.
     pub fn pick_colour(&self, p: u8) -> u8 {
@@ -420,7 +450,7 @@ impl Game {
         let mut g = self.probe();
         g.resolve_aimed(p, card, x, false, aim, None);
         g.settle();
-        self.score(q, &w) - g.score(q, &w) > 2.2
+        self.score(q, &w) - g.score(q, &w) > self.set.counter
     }
 
     // ---- main phase
@@ -442,14 +472,14 @@ impl Game {
         let q = &self.pl[p as usize];
         if q.land_drops <= 0 { return None }
         q.hand.iter().position(|&x| x == c).map(From::Hand)
-            .or_else(|| q.exile.iter().position(|e| e.card == c && e.until >= self.turn).map(From::Exile))
+            .or_else(|| q.exile.iter().position(|e| e.card == c && e.until >= self.turn && e.after <= self.turn).map(From::Exile))
     }
     /// The different lands p can play, best first by a rule of thumb.
     pub fn land_options(&self, p: u8) -> Vec<From> {
         let q = &self.pl[p as usize];
         if q.land_drops <= 0 { return vec![] }
         let mut opts: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
-        opts.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
+        opts.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn && e.after <= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         opts.retain(|(_, c)| self.def(*c).types & LAND != 0);
         if opts.is_empty() { return vec![] }
         if opts.iter().all(|o| o.1 == opts[0].1) { return vec![opts[0].0] }
@@ -500,16 +530,16 @@ impl Game {
         let mut seen: Vec<CardId> = vec![];
         let mut from: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
         if let (true, Some(c)) = (q.cmd_zone, self.deck(p).commander) { from.push((From::Cmd, c)) }
-        from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
+        from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn && e.after <= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         if let Some(&top) = q.library.last() {
             if self.bf.iter().any(|m| m.ctrl == p && self.def(m.card).r.cast_top.as_ref().map_or(false, |f| self.fits(f, &self.card_view(top, p), p, 0))) {
                 from.push((From::Top, top));
             }
         }
-        from.extend(q.gy.iter().enumerate().filter(|(_, &c)| self.def(c).r.flashback.is_some()).map(|(i, &c)| (From::Gy(i), c)));
+        from.extend(q.gy.iter().enumerate().filter(|(_, &c)| self.from_gy(c)).map(|(i, &c)| (From::Gy(i), c)));
         // creatures worth aiming at, best first
         let mut order: Vec<usize> = (0..self.bf.len()).filter(|&i| self.ty(&self.bf[i]) & CREATURE != 0).collect();
-        if from.iter().any(|x| { let r = &self.def(x.1).r; r.aura.is_some() || r.sac_cost.is_some() || r.spell.iter().any(|f| matches!(f, Fx::Steal { .. })) }) {
+        if from.iter().any(|x| { let r = &self.def(x.1).r; r.aura.is_some() || r.bestow.is_some() || r.sac_cost.is_some() || r.spell.iter().any(|f| matches!(f, Fx::Steal { .. })) }) {
             order.sort_by(|&a, &b| self.creature_value(b).total_cmp(&self.creature_value(a)));
         }
         let mut gy_seen: Vec<CardId> = vec![];
@@ -534,6 +564,17 @@ impl Game {
             if instant && d.types & INSTANT == 0 && d.kw & FLASH == 0 { continue }
             if d.r.spell.iter().any(|x| matches!(x, Fx::Counter { .. })) { continue }
             seen.push(c);
+            // cheaper after the attack
+            if d.r.late && some == 4 && self.phase == Phase::Main1 && self.active == p && self.bf.iter().any(|m| self.can_attack(m)) { continue }
+            if d.r.bestow.is_some() {
+                let x = (1..60).take_while(|&x| self.can_pay(p, &self.bestow_cost(c, x).unwrap(), Some(&self.card_view(c, p)), 0)).last();
+                if let Some(x) = x {
+                    for i in order.iter().copied().filter(|&i| self.bf[i].ctrl == p).take(some) {
+                        let a = Action::Bestow(f, self.bf[i].id, x);
+                        if self.legal(p, a) { out.push(a) }
+                    }
+                }
+            }
             let steal = d.r.spell.iter().find_map(|f| match f { Fx::Steal { to: Sel::Target(f), .. } => Some(f), _ => None });
             if let Some(on) = d.r.aura.as_ref().map(|a| &a.on).or(steal) {
                 let at: Vec<usize> = order.iter().copied().filter(|&i| self.aimable(p, i, on)).collect();
@@ -545,16 +586,17 @@ impl Game {
                 }
                 continue;
             }
-            let mut xs = vec![1];
+            let mut xs = if matches!(f, From::Gy(_)) && d.r.flashback.is_none() { vec![] } else { vec![1] };
             if d.cost.x > 0 {
                 let m = self.max_x(p, c, f);
-                if m < 1 { continue }
+                if m < 1 && d.r.alt.is_empty() { continue }
                 xs = if some > 4 { (1..=m).collect() } else if d.types & CREATURE != 0 { vec![m] } else { (1..=m.min(8)).chain((m > 8).then_some(m)).collect() };
             } else if d.r.chapters.len() > 1 {
                 xs = (1..=d.r.chapters.len() as i32).collect();
             }
             if d.r.buyback.is_some() { xs.push(BUYBACK) }
             if d.r.life_cost.is_some() { xs.push(LIFE) }
+            xs.extend((0..d.r.alt.len() as i32).map(|k| ALT - k));
             for x in xs {
                 let a = Action::Cast(f, x);
                 if self.legal(p, a) { out.push(a) }
@@ -606,10 +648,15 @@ impl Game {
     pub fn ranked(&self, p: u8, acts: Vec<Action>) -> Vec<(f32, Action)> {
         let w = self.weights(p);
         let base = self.score(p, &w);
+        // some plays only pay off in the attack right after
+        let attacks = self.active == p && self.phase == Phase::Main1 && acts.iter().any(|&a| self.strikes(p, a));
+        let after = |g: &Game| g.attack_values(&w).into_iter().map(|x| x.0).fold(f32::MIN, f32::max);
+        let base2 = if attacks { after(self) } else { 0.0 };
         let tried: Vec<(f32, Action, Game)> = acts.into_iter().map(|a| {
             let mut g = self.probe();
             g.act(p, a);
-            (g.score(p, &w) - base, a, g)
+            let v = if attacks && self.strikes(p, a) && !g.over && g.pl[p as usize].alive { after(&g) - base2 } else { g.score(p, &w) - base };
+            (v, a, g)
         }).collect();
         let mut v: Vec<(f32, Action)> = if self.pl[p as usize].greedy || self.active != p {
             tried.iter().map(|t| (t.0, t.1)).collect()
@@ -624,7 +671,7 @@ impl Game {
             }
             let later = |c: CardId| {
                 let d = self.def(c);
-                if d.types & (LAND | INSTANT | SORCERY) != 0 || d.cost.x > 0 { 0.0 } else { 0.8 * d.mv as f32 }
+                if d.types & (LAND | INSTANT | SORCERY) != 0 || d.cost.x > 0 || self.never(p, c) { 0.0 } else { 0.8 * d.mv as f32 }
             };
             let value = |c: CardId| worth.iter().find(|x| x.0 == c).map_or_else(|| later(c), |x| x.1);
             let now = self.still_buys(p, &value);
@@ -637,6 +684,14 @@ impl Game {
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
         v
     }
+    /// A play to judge together with the attack that follows.
+    fn strikes(&self, p: u8, a: Action) -> bool {
+        match a {
+            Action::Cast(f, _) => self.from_card(p, f).map_or(false, |c| self.def(c).r.strike),
+            Action::Ability(id, k) => self.idx(id).map_or(false, |i| self.def(self.bf[i].card).r.act[k as usize].strike),
+            _ => false,
+        }
+    }
     /// The most value that the mana still available pays for, among the cards in hand and the commander.
     fn still_buys(&self, p: u8, value: &dyn Fn(CardId) -> f32) -> f32 {
         let mana = self.mana_available(p).min(24) as usize;
@@ -645,7 +700,7 @@ impl Game {
         let mut best = [0.0f32; 25];
         let mut from: Vec<(From, CardId)> = q.hand.iter().enumerate().map(|(i, &c)| (From::Hand(i), c)).collect();
         if let (true, Some(c)) = (q.cmd_zone, self.deck(p).commander) { from.push((From::Cmd, c)) }
-        from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
+        from.extend(q.exile.iter().enumerate().filter(|(_, e)| e.until >= self.turn && e.after <= self.turn).map(|(i, e)| (From::Exile(i), e.card)));
         for (f, c) in from {
             let v = value(c);
             if v <= EPS { continue }
@@ -819,12 +874,10 @@ impl Game {
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
         v.into_iter().take(n).map(|x| x.1).collect()
     }
-    pub fn choose_attacks(&mut self) -> Vec<(u32, u8)> {
+    /// Every attack worth considering, with the score after it.
+    fn attack_values(&self, w: &[f32; 4]) -> Vec<(f32, Vec<(u32, u8)>)> {
         let p = self.active;
-        let opts = self.attack_options();
-        if opts.len() == 1 { return opts.into_iter().next().unwrap() }
-        let w = self.weights(p);
-        let mut r: Vec<(f32, Vec<(u32, u8)>)> = opts.into_iter().map(|o| {
+        self.attack_options().into_iter().map(|o| {
             let mut g = self.probe();
             g.phase = Phase::Combat;
             if !o.is_empty() {
@@ -837,8 +890,15 @@ impl Game {
                     g.combat(&again);
                 }
             }
-            (g.score(p, &w), o)
-        }).collect();
+            (g.score(p, w), o)
+        }).collect()
+    }
+    pub fn choose_attacks(&mut self) -> Vec<(u32, u8)> {
+        let p = self.active;
+        let opts = self.attack_options();
+        if opts.len() == 1 { return opts.into_iter().next().unwrap() }
+        let w = self.weights(p);
+        let mut r = self.attack_values(&w);
         r.sort_by(|a, b| b.0.total_cmp(&a.0));
         if let Some(mc) = self.mc.filter(|m| m.seats >> p & 1 == 1) { return self.mc_attack(p, r, mc) }
         r.swap_remove(0).1
@@ -913,20 +973,39 @@ impl Game {
             }
         }
     }
+    /// Something that can turn a whole attack: a pump for the team in hand, or an untapped creature that pumps.
+    fn team_trick(&self, p: u8) -> bool {
+        self.pl[p as usize].hand.iter().any(|&c| self.def(c).r.combat && matches!(self.def(c).r.spell.first(), Some(Fx::Pump { to: Sel::Each(_), .. })))
+            || self.bf.iter().any(|m| m.ctrl == p && !m.tapped && self.def(m.card).r.act.iter().any(|a| a.in_combat && a.tap && matches!(a.fx.first(), Some(Fx::Pump { to: Sel::Target(_), .. }))))
+    }
     /// After blocks, p uses combat tricks and firebreathing while it helps (the attacker first, then the defenders).
     pub fn combat_tricks(&mut self, p: u8, blocks: &[(u32, u8, Vec<u32>)]) {
-        if self.depth > 0 || blocks.is_empty() || !self.pl[p as usize].alive { return }
+        if blocks.is_empty() || !self.pl[p as usize].alive { return }
+        // a trial of an attack looks no further, except for what helps a whole attack
+        if self.depth > 0 && !(self.depth == 1 && p == self.active && self.team_trick(p)) { return }
         let acts = |g: &Game| -> Vec<Action> {
             let mut v: Vec<Action> = g.bf.iter().filter(|m| m.ctrl == p).flat_map(|m| {
                 let act = &g.def(m.card).r.act;
-                (0..act.len()).filter(|&k| act[k].combat || act[k].in_combat)
+                (0..act.len()).filter(|&k| (act[k].combat || act[k].in_combat) && !matches!(act[k].fx.first(), Some(Fx::Pump { to: Sel::Target(_), .. })))
                     .flat_map(|k| std::iter::once(Action::Ability(m.id, k as u8)).chain(if g.is_human(p) { vec![] } else { g.repeats(p, m.id, k as u8) })).collect::<Vec<_>>()
             }).collect();
             let fighting: Vec<u32> = blocks.iter().flat_map(|(a, _, b)| b.iter().chain([a])).copied()
                 .filter(|&id| g.idx(id).map_or(false, |i| g.bf[i].ctrl == p)).collect();
             let q = &g.pl[p as usize];
+            for m in g.bf.iter().filter(|m| m.ctrl == p) {
+                for (k, a) in g.def(m.card).r.act.iter().enumerate() {
+                    if (a.combat || a.in_combat) && matches!(a.fx.first(), Some(Fx::Pump { to: Sel::Target(_), .. })) { v.extend(fighting.iter().map(|&t| Action::AbilityAt(m.id, k as u8, t))) }
+                }
+            }
             for (i, &c) in q.hand.iter().enumerate() {
                 let d = g.def(c);
+                if d.r.ninjutsu.is_some() && !q.hand[..i].contains(&c) { v.extend(g.unblocked.iter().map(|&t| Action::Ninja(i, t))) }
+                if d.r.combat && !q.hand[..i].contains(&c) && matches!(d.r.spell.first(), Some(Fx::Pump { to: Sel::Each(_), .. })) {
+                    // the whole team: no target
+                    v.push(Action::Cast(From::Hand(i), 1));
+                    v.extend((0..d.r.alt.len() as i32).map(|k| Action::Cast(From::Hand(i), ALT - k)));
+                    continue;
+                }
                 if d.types & INSTANT == 0 || !(d.r.combat || d.r.sac_cost.is_some()) || q.hand[..i].contains(&c) { continue }
                 v.extend(fighting.iter().map(|&id| Action::Aim(From::Hand(i), id)));
             }
@@ -1055,6 +1134,9 @@ impl Game {
             Action::Land(f) | Action::Cast(f, _) | Action::Aim(f, _) | Action::Double(_, f) => self.from_card(p, f).map_or("?".into(), |c| self.def(c).name.clone()),
             Action::Ability(id, _) => format!("{}'s ability", n(id)),
             Action::Repeat(id, _, k) => format!("{}'s ability {k} times", n(id)),
+            Action::AbilityAt(id, _, t) => format!("{}'s ability on {}", n(id), n(t)),
+            Action::Ninja(h, t) => format!("{} in place of {}", self.def(self.pl[p as usize].hand[h]).name, n(t)),
+            Action::Bestow(f, t, _) => format!("{} on {}", self.from_card(p, f).map_or("?", |c| self.def(c).name.as_str()), n(t)),
             Action::Equip(e, t) => format!("{} on {}", n(e), n(t)),
             Action::Cycle(h) => format!("cycling {}", self.def(self.pl[p as usize].hand[h]).name),
         }
@@ -1065,9 +1147,15 @@ impl Game {
     pub fn hand_shape(&self, hand: &[CardId]) -> (usize, usize) {
         let mut have = 0u8;
         let mut lands = 0;
+        // for one mana it is a land, once there is another one
+        let finder = |d: &Card| d.r.landcycle.is_some() && d.r.cycle.map_or(false, |k| k.mv() == 1);
+        let first = hand.iter().any(|&c| self.def(c).types & LAND != 0);
         for &c in hand {
             let d = self.def(c);
-            if d.types & LAND == 0 { continue }
+            if d.types & LAND == 0 {
+                if first && finder(d) { lands += 1 }
+                continue;
+            }
             lands += 1;
             for a in &d.r.mana { for (k, x) in COLORS.iter().enumerate() { if a.c == "any" || a.c.contains(*x) { have |= 1 << k } } }
             // a land that fetches one
@@ -1075,7 +1163,7 @@ impl Game {
         }
         let early = hand.iter().filter(|&&c| {
             let d = self.def(c);
-            d.types & LAND == 0 && d.mv <= 3 && (0..5).all(|k| d.cost.c[k] == 0 || have >> k & 1 == 1)
+            d.types & LAND == 0 && !finder(d) && d.mv <= 3 && (0..5).all(|k| d.cost.c[k] == 0 || have >> k & 1 == 1)
         }).count();
         (lands, early)
     }
@@ -1100,7 +1188,7 @@ impl Game {
         let same = |c: CardId| hand.iter().filter(|&&x| x == c).count();
         let is_land = |k: usize| self.def(hand[k]).types & LAND != 0;
         if lands > 3 || lands == hand.len() { return (0..hand.len()).filter(|&k| is_land(k)).max_by_key(|&k| same(hand[k])).unwrap() }
-        (0..hand.len()).filter(|&k| !is_land(k)).max_by_key(|&k| (self.def(hand[k]).mv, same(hand[k]))).unwrap()
+        (0..hand.len()).filter(|&k| !is_land(k)).max_by_key(|&k| (if self.def(hand[k]).r.landcycle.is_some() { 0 } else { self.def(hand[k]).mv }, same(hand[k]))).unwrap()
     }
     /// London mulligans: seven new cards, then one to the bottom for each mulligan. The first is free with more than two players.
     pub fn mulligans(&mut self) {

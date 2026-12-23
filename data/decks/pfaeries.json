@@ -1,0 +1,39 @@
+{
+ "name": "Faeries: blue-black control",
+ "tribe": "",
+ "cards": {
+  "Arms of Hadar": 1,
+  "Augur of Bolas": 2,
+  "Baleful Strix": 4,
+  "Bojuka Bog": 2,
+  "Brainstorm": 3,
+  "Campfire": 1,
+  "Cast Down": 3,
+  "Contaminated Aquifer": 4,
+  "Contaminated Landscape": 1,
+  "Counterspell": 4,
+  "Dispel": 2,
+  "Extract a Confession": 1,
+  "Faerie Seer": 3,
+  "Island": 10,
+  "Lórien Revealed": 4,
+  "Mukotai Ambusher": 1,
+  "Ninja of the Deep Hours": 2,
+  "Plunder the Trollshaws": 2,
+  "Snuff Out": 4,
+  "Spellstutter Sprite": 3,
+  "Swamp": 1,
+  "Thorn of the Black Rose": 2
+ },
+ "format": "pauper",
+ "source": "BrentJ, 2nd, MTGO Challenge 16, 22 Dec 2026, via MTGTop8",
+ "sideboard": {
+  "Annul": 4,
+  "Arms of Hadar": 1,
+  "Blue Elemental Blast": 4,
+  "Campfire": 1,
+  "Hydroblast": 2,
+  "Okiba-Gang Shinobi": 1,
+  "Relic of Progenitus": 2
+ }
+}

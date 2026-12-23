@@ -1,0 +1,32 @@
+{
+ "name": "Bogles: hexproof and Auras",
+ "tribe": "",
+ "cards": {
+  "Abundant Growth": 4,
+  "Ancestral Mask": 4,
+  "Armadillo Cloak": 4,
+  "Ash Barrens": 2,
+  "Cartouche of Solidarity": 1,
+  "Ethereal Armor": 4,
+  "Forest": 12,
+  "Gladecover Scout": 4,
+  "Kruphix's Insight": 2,
+  "Lifelink": 1,
+  "Malevolent Rumble": 4,
+  "Plains": 3,
+  "Rancor": 4,
+  "Silhana Ledgewalker": 3,
+  "Slippery Bogle": 4,
+  "Utopia Sprawl": 4
+ },
+ "format": "pauper",
+ "source": "QueMario, 2nd, MTGO Challenge 32, 13 Dec 2026, via MTGTop8",
+ "sideboard": {
+  "Flaring Pain": 2,
+  "Mask of Law and Grace": 3,
+  "Ram Through": 2,
+  "Scattershot Archer": 3,
+  "Spirit Link": 3,
+  "Standard Bearer": 2
+ }
+}

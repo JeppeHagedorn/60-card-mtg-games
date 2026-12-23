@@ -178,7 +178,7 @@ export class Table {
       el.life = q.life;
       el.style.width = z.side + "px"; el.style.height = z.h * z.s + "px"; el.style.left = z.g + "px"; el.style.top = z.y(k, "hand") - z.h * z.s / 2 + "px";
       this.felt[k].classList.toggle("on", f.active === p && !!f.turn);
-      el.innerHTML = `<span class="hp">${q.life}</span><span class="nm">${esc(opt.names[k])}</span><span class="ex">${[q.poison ? `${q.poison} poison` : "", q.emblem ? "emblem" : "", q.exile.length ? `<button data-zone="exile" data-p="${p}">${q.exile.length} exiled</button>` : ""].filter(Boolean).join(" · ") || (f.active === p && f.turn ? "taking a turn" : "")}</span>${d ? `<i class="${d > 0 ? "up" : "dn"}">${d > 0 ? "+" : "−"}${Math.abs(d)}</i>` : ""}`;
+      el.innerHTML = `<span class="hp">${q.life}</span><span class="nm">${esc(opt.names[k])}</span><span class="ex">${[q.poison ? `${q.poison} poison` : "", q.emblem ? "emblem" : "", q.energy ? `${q.energy} energy` : "", q.monarch ? "monarch" : "", q.initiative ? "initiative" : "", q.exile.length ? `<button data-zone="exile" data-p="${p}">${q.exile.length} exiled</button>` : ""].filter(Boolean).join(" · ") || (f.active === p && f.turn ? "taking a turn" : "")}</span>${d ? `<i class="${d > 0 ? "up" : "dn"}">${d > 0 ? "+" : "−"}${Math.abs(d)}</i>` : ""}`;
     });
   }
   arrows(f, opt) {
