@@ -85,19 +85,19 @@ Win % of the row deck, default pilot, 3,000 games per pair (±1.8 points):
 
 This measures how well each deck does with a simple pilot, not how strong it is in good hands.
 
-Both sides with Monte Carlo (`--mc 16`), at least 400 games per pair (±5 points per matchup, about ±1.7 on the mean):
+Both sides with Monte Carlo (`--mc 16`), 1,000 games per pair (±3 points per matchup, about ±1.1 on the mean):
 
 | | green | red | white | black | blue | golgari | orzhov | izzet | bant | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 48 | 31 | 24 | 62 | 43 | 44 | 63 | 62 | 47 |
-| red | 52 | - | 39 | 48 | 66 | 54 | 48 | 46 | 58 | 51 |
-| white | 69 | 61 | - | 62 | 74 | 57 | 54 | 66 | 70 | 64 |
-| black | 76 | 52 | 38 | - | 52 | 48 | 45 | 43 | 80 | 54 |
-| blue | 38 | 34 | 26 | 48 | - | 36 | 40 | 40 | 56 | 40 |
-| golgari | 57 | 46 | 43 | 52 | 64 | - | 62 | 50 | 79 | 57 |
-| orzhov | 56 | 52 | 46 | 55 | 60 | 38 | - | 41 | 58 | 51 |
-| izzet | 37 | 54 | 34 | 57 | 60 | 50 | 59 | - | 68 | 52 |
-| bant | 38 | 42 | 30 | 20 | 44 | 21 | 42 | 32 | - | 34 |
+| green | - | 52 | 31 | 22 | 61 | 44 | 44 | 62 | 60 | 47 |
+| red | 48 | - | 38 | 46 | 63 | 52 | 47 | 46 | 59 | 50 |
+| white | 69 | 62 | - | 60 | 73 | 56 | 52 | 67 | 70 | 64 |
+| black | 78 | 54 | 40 | - | 54 | 50 | 45 | 45 | 81 | 56 |
+| blue | 39 | 37 | 27 | 46 | - | 34 | 38 | 43 | 54 | 40 |
+| golgari | 56 | 48 | 44 | 50 | 66 | - | 62 | 53 | 81 | 58 |
+| orzhov | 56 | 53 | 48 | 55 | 62 | 38 | - | 43 | 59 | 52 |
+| izzet | 38 | 54 | 33 | 55 | 57 | 47 | 57 | - | 70 | 51 |
+| bant | 40 | 41 | 30 | 19 | 46 | 19 | 41 | 30 | - | 33 |
 
 Monte Carlo beats the default pilot in mirrors (150 games, ±8, before the mulligan tables): green 62%, white 69%, blue 61%, izzet 58%, bant 55%.
 With it Izzet gains about 9 points, Red 5 and Golgari 4; Black, White and Green lose 4-6, but White stays first and Bant last.
@@ -121,19 +121,19 @@ Default pilot, 3,000 games per pair (±1.8 points):
 | izzet | 33 | 46 | 38 | 47 | 36 | 49 | 46 | - | 57 | 44 |
 | bant3 | 48 | 56 | 46 | 45 | 47 | 32 | 48 | 43 | - | 46 |
 
-The same with Monte Carlo on both sides, at least 400 games per pair (±5 points):
+The same with Monte Carlo on both sides, 1,000 games per pair (±3 points):
 
 | | green | red | white3 | black2 | blue2 | golgari | orzhov | izzet | bant3 | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 48 | 46 | 30 | 51 | 43 | 44 | 63 | 44 | 46 |
-| red | 52 | - | 52 | 46 | 58 | 54 | 48 | 46 | 46 | 50 |
-| white3 | 54 | 48 | - | 49 | 50 | 44 | 50 | 50 | 46 | 49 |
-| black2 | 70 | 54 | 51 | - | 49 | 48 | 31 | 44 | 56 | 50 |
-| blue2 | 49 | 42 | 50 | 51 | - | 35 | 42 | 51 | 47 | 46 |
-| golgari | 57 | 46 | 56 | 52 | 65 | - | 62 | 50 | 68 | 57 |
-| orzhov | 56 | 52 | 50 | 69 | 58 | 38 | - | 41 | 49 | 52 |
-| izzet | 37 | 54 | 50 | 56 | 49 | 50 | 59 | - | 58 | 52 |
-| bant3 | 56 | 54 | 54 | 44 | 53 | 32 | 51 | 42 | - | 48 |
+| green | - | 52 | 50 | 32 | 50 | 44 | 44 | 62 | 43 | 47 |
+| red | 48 | - | 53 | 49 | 56 | 52 | 47 | 46 | 48 | 50 |
+| white3 | 50 | 47 | - | 52 | 51 | 45 | 47 | 50 | 46 | 49 |
+| black2 | 68 | 51 | 48 | - | 48 | 47 | 30 | 44 | 58 | 49 |
+| blue2 | 50 | 44 | 49 | 52 | - | 35 | 42 | 50 | 47 | 46 |
+| golgari | 56 | 48 | 55 | 53 | 65 | - | 62 | 53 | 68 | 57 |
+| orzhov | 56 | 53 | 53 | 70 | 58 | 38 | - | 43 | 50 | 53 |
+| izzet | 38 | 54 | 50 | 56 | 50 | 47 | 57 | - | 60 | 52 |
+| bant3 | 57 | 52 | 54 | 42 | 53 | 32 | 50 | 40 | - | 48 |
 
 `data/pool.json` lists more cards from the maybeboards that are described and can be tried on the web page.
 
