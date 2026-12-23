@@ -1958,3 +1958,17 @@ fn two_galvanic_blasts_kill_together() {
     t.0.main_phase();
     assert!(t.0.over);
 }
+
+#[test]
+fn a_treasure_is_not_sacrificed_for_mana_and_as_a_cost() {
+    let mut t = T::duel("paffinity", "pwhite");
+    let m = t.put(0, "Makeshift Munitions", 1);
+    // Treasures come from the deck's own cards; an Eldrazi Spawn or any other token of that kind would do as well
+    let tok = |t: &mut T| { let c = t.c("Treasure"); t.0.enter(c, 0, 0, 0, false, false, None); };
+    tok(&mut t);
+    assert!(!t.0.legal(0, Action::Ability(m, 0)));
+    tok(&mut t);
+    assert!(t.0.legal(0, Action::Ability(m, 0)));
+    t.use_act(m, 0);
+    assert_eq!((t.n(0, "Treasure"), t.life(1)), (0, 19));
+}

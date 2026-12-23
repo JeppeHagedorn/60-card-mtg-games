@@ -143,7 +143,7 @@ fn matrix(db: &'static Db, slugs: &[String], names: &[String], n: u64, seed: u64
     let id: Vec<usize> = names.iter().map(|x| slugs.iter().position(|s| s == x).unwrap()).collect();
     let k = id.len();
     let jobs: Vec<(usize, usize, u64)> = (0..k).flat_map(|a| (a + 1..k).flat_map(move |b| (0..n).map(move |i| (a, b, i)))).collect();
-    let next = AtomicU64::new(0);
+    let (next, broken) = (AtomicU64::new(0), AtomicU64::new(0));
     let t0 = std::time::Instant::now();
     let threads = std::thread::available_parallelism().map_or(4, |x| x.get());
     // (row, column, points of the row deck, won on the play, combo or poison, turns)
@@ -155,8 +155,11 @@ fn matrix(db: &'static Db, slugs: &[String], names: &[String], n: u64, seed: u64
                 let first = i % 2 == 0;
                 let mut g = Game::new(db, set, &if first { [id[a], id[b]] } else { [id[b], id[a]] }, seed + i + 1_000_000 * (a * k + b) as u64);
                 if mc > 0 { g.mc = Some(Mc { seats: 3, rollouts: mc, top: 4, rounds: 2 }) }
-                g.mulligans();
-                g.play();
+                // one broken game is named and counted, the others go on
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { g.mulligans(); g.play() })).is_err() {
+                    eprintln!("FAILED: {} against {}, game {i} (seed {})", names[a], names[b], seed + i + 1_000_000 * (a * k + b) as u64);
+                    broken.fetch_add(1, Ordering::Relaxed);
+                }
                 let w = (0..2).find(|&p| g.over && g.pl[p].alive);
                 let pts = w.map_or(0.5, |w| ((w == 0) == first) as u8 as f64);
                 out.push((a, b, pts, w == Some(0), g.stats.alt_win, g.turn));
@@ -165,6 +168,7 @@ fn matrix(db: &'static Db, slugs: &[String], names: &[String], n: u64, seed: u64
         })).collect();
         hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
+    if broken.load(Ordering::Relaxed) > 0 { return Err(format!("{} games failed", broken.load(Ordering::Relaxed))) }
     println!("{} games in {:.1} s; +- {:.1} points per cell", res.len(), t0.elapsed().as_secs_f64(), 98.0 / (n as f64).sqrt());
     print!("{:<10}", "win %");
     for x in names { print!("{x:>10}") }

@@ -2123,7 +2123,12 @@ impl Game {
                 }
                 d.types & LAND == 0 && hand >= d.r.discard_cost && self.has_sacrifice(p, &d.r.sac_cost, 0, d.r.sac_n)
                     && d.r.aura.as_ref().map_or(true, |a| (0..self.bf.len()).any(|i| self.aimable(p, i, &a.on)))
-                    && self.can_pay(p, &self.cast_cost(p, card, f, x, a), Some(&self.card_view(card, p)), 0)
+                    && {
+                        let k = self.cast_cost(p, card, f, x, a);
+                        let extra = if let Action::Cast(_, x) = a { self.alt(card, x) } else { None }.filter(|a| a.sac.is_some());
+                        let (of, n) = extra.map_or((&d.r.sac_cost, d.r.sac_n), |a| (&a.sac, a.sac_n));
+                        self.can_pay_beside(p, &k, Some(&v), 0, of, 0, n)
+                    }
             }
             Action::Ability(id, k) => {
                 let Some(i) = self.idx(id) else { return false };
@@ -2138,7 +2143,7 @@ impl Game {
                 }
                 m.ctrl == p && (!a.tap || ready) && m.charge >= a.charge && self.pl[p as usize].life > a.life
                     && a.cond.as_ref().map_or(true, |k| self.cond(k, &self.ctx(p, self.view(i))))
-                    && self.can_pay(p, &a.cost, None, if a.tap || a.sac || a.exile { id } else { 0 })
+                    && self.can_pay_beside(p, &a.cost, None, if a.tap || a.sac || a.exile { id } else { 0 }, &a.sac_other, id, 1)
             }
             Action::AbilityAt(id, k, t) => self.idx(t).map_or(false, |i| self.targetable(i, p)) && self.legal(p, Action::Ability(id, k)),
             Action::Ninja(h, id) => {
@@ -2154,7 +2159,7 @@ impl Game {
                 let mut c = self.def(self.bf[i].card).r.act[k as usize].cost;
                 for x in &mut c.c { *x *= n }
                 c.g *= n;
-                self.has_sacrifice(p, &self.def(self.bf[i].card).r.act[k as usize].sac_other, id, n as usize) && self.legal(p, Action::Ability(id, k)) && self.can_pay(p, &c, None, 0)
+                self.legal(p, Action::Ability(id, k)) && self.can_pay_beside(p, &c, None, id, &self.def(self.bf[i].card).r.act[k as usize].sac_other, id, n as usize)
             }
             Action::Equip(e, t) => {
                 let (Some(i), Some(j)) = (self.idx(e), self.idx(t)) else { return false };
@@ -2202,6 +2207,13 @@ impl Game {
         for k in 0..5 { x.c[k] += y.c[k] }
         x.g += y.g;
         x
+    }
+    /// Can p pay this and still sacrifice n of these? What is sacrificed for mana can't be sacrificed again.
+    fn can_pay_beside(&self, p: u8, cost: &Cost, spell: Option<&View>, skip: u32, f: &Option<Filter>, id: u32, n: usize) -> bool {
+        let Some((used, ..)) = self.plan(p, cost, spell, skip) else { return false };
+        let Some(f) = f else { return true };
+        let spent = |i: usize| used.contains(&i) && self.def(self.bf[i].card).r.mana.iter().any(|a| a.sac);
+        (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && !spent(i) && self.fits(f, &self.view(i), p, id)).count() >= n.max(1)
     }
     fn has_sacrifice(&self, p: u8, f: &Option<Filter>, id: u32, n: usize) -> bool {
         f.as_ref().map_or(true, |f| (0..self.bf.len()).filter(|&i| self.bf[i].ctrl == p && self.fits(f, &self.view(i), p, id)).count() >= n.max(1))
@@ -2305,8 +2317,8 @@ impl Game {
                 if let Some(f) = &ab.sac_other {
                     // all of them in response to each other: the later ones don't need the source any more
                     say!(self, "  activate {} {n} times", self.def(v.card).name);
+                    for _ in 0..n { self.pay(p, &ab.cost, None, id); }
                     for _ in 0..n {
-                        self.pay(p, &ab.cost, None, id);
                         let s = self.sacrifice_for(p, f, id, v.card);
                         let j = self.idx(s).unwrap();
                         say!(self, "    sacrifices {}", self.def(self.bf[j].card).name);
