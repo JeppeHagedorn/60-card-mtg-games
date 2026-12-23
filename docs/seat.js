@@ -1,6 +1,6 @@
 // Your decisions at the table: what can be clicked on it, and the bar below with the question and the buttons.
 // The engine (src/human.rs) says what can be chosen; the answer is one move, {act}, {attack} or {block}.
-import { img } from "./table.js?v=2046010439";
+import { img } from "./table.js?v=266dcf83ad";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const cards = n => `${n} ${n === 1 ? "creature" : "creatures"}`;
 
