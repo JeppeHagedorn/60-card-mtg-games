@@ -577,10 +577,16 @@ impl Game {
             if matches!(f, From::Exile(_)) { v += 10.0 }
             v
         };
-        opts.sort_by(|a, b| v(&b.0, b.1).total_cmp(&v(&a.0, a.1)));
+        // `v` tries the land out: once for each kind, not in the comparison
+        let mut ranked: Vec<(f32, From, CardId)> = vec![];
+        for &(f, c) in &opts {
+            let same = |x: &(f32, From, CardId)| x.2 == c && matches!(x.1, From::Exile(_)) == matches!(f, From::Exile(_));
+            if !ranked.iter().any(same) { ranked.push((v(&f, c), f, c)) }
+        }
+        ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
         let mut kinds: Vec<CardId> = vec![];
-        opts.retain(|o| { let new = !kinds.contains(&o.1); if new { kinds.push(o.1) } new });
-        opts.into_iter().map(|o| o.0).collect()
+        ranked.retain(|o| { let new = !kinds.contains(&o.2); if new { kinds.push(o.2) } new });
+        ranked.into_iter().map(|o| o.1).collect()
     }
     pub fn actions(&self, p: u8, instant: bool) -> Vec<Action> {
         // the pilots try only the best few targets
