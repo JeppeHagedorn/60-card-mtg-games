@@ -73,68 +73,68 @@ Win % of the row deck, default pilot, 3,000 games per pair (±1.8 points):
 
 | | green | red | white | black | blue | golgari | orzhov | izzet | bant | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 57 | 34 | 31 | 62 | 56 | 54 | 68 | 63 | 53 |
-| red | 43 | - | 35 | 38 | 58 | 60 | 41 | 54 | 55 | 48 |
-| white | 66 | 65 | - | 60 | 78 | 75 | 62 | 77 | 73 | 70 |
-| black | 69 | 62 | 40 | - | 62 | 66 | 56 | 58 | 80 | 62 |
-| blue | 38 | 42 | 22 | 38 | - | 54 | 39 | 57 | 60 | 44 |
-| golgari | 44 | 40 | 25 | 34 | 46 | - | 41 | 44 | 72 | 43 |
-| orzhov | 46 | 59 | 38 | 44 | 61 | 59 | - | 55 | 61 | 53 |
-| izzet | 32 | 46 | 23 | 42 | 43 | 56 | 45 | - | 64 | 44 |
-| bant | 37 | 45 | 27 | 20 | 40 | 28 | 39 | 36 | - | 34 |
+| green | - | 59 | 31 | 28 | 62 | 48 | 52 | 67 | 62 | 51 |
+| red | 41 | - | 33 | 39 | 58 | 54 | 40 | 54 | 55 | 47 |
+| white | 69 | 67 | - | 62 | 78 | 68 | 61 | 76 | 75 | 69 |
+| black | 72 | 61 | 38 | - | 61 | 55 | 56 | 58 | 81 | 60 |
+| blue | 38 | 42 | 22 | 39 | - | 40 | 41 | 57 | 60 | 42 |
+| golgari | 52 | 46 | 32 | 45 | 60 | - | 56 | 51 | 79 | 53 |
+| orzhov | 48 | 60 | 39 | 44 | 59 | 44 | - | 54 | 60 | 51 |
+| izzet | 33 | 46 | 24 | 42 | 43 | 49 | 46 | - | 63 | 43 |
+| bant | 38 | 45 | 25 | 19 | 40 | 21 | 40 | 37 | - | 33 |
 
 This measures how well each deck does with a simple pilot, not how strong it is in good hands.
 
-Both sides with Monte Carlo (`--mc 16`), measured before the last changes to the pilot and to Pentarch Ward, 300 games per pair (±6 points per matchup, about ±2.0 on the mean):
+Both sides with Monte Carlo (`--mc 16`), at least 400 games per pair (±5 points per matchup, about ±1.7 on the mean):
 
 | | green | red | white | black | blue | golgari | orzhov | izzet | bant | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 50 | 31 | 24 | 64 | 47 | 45 | 65 | 67 | 49 |
-| red | 50 | - | 33 | 49 | 62 | 60 | 46 | 48 | 61 | 51 |
-| white | 69 | 67 | - | 57 | 70 | 66 | 58 | 67 | 71 | 66 |
-| black | 76 | 51 | 43 | - | 58 | 53 | 50 | 47 | 83 | 58 |
-| blue | 36 | 38 | 30 | 42 | - | 39 | 39 | 47 | 59 | 41 |
-| golgari | 53 | 40 | 34 | 47 | 61 | - | 57 | 44 | 76 | 52 |
-| orzhov | 55 | 54 | 42 | 50 | 61 | 43 | - | 46 | 61 | 52 |
-| izzet | 35 | 52 | 33 | 53 | 53 | 56 | 54 | - | 75 | 51 |
-| bant | 33 | 39 | 29 | 17 | 41 | 24 | 39 | 25 | - | 31 |
+| green | - | 48 | 31 | 24 | 62 | 43 | 44 | 63 | 62 | 47 |
+| red | 52 | - | 39 | 48 | 66 | 54 | 48 | 46 | 58 | 51 |
+| white | 69 | 61 | - | 62 | 74 | 57 | 54 | 66 | 70 | 64 |
+| black | 76 | 52 | 38 | - | 52 | 48 | 45 | 43 | 80 | 54 |
+| blue | 38 | 34 | 26 | 48 | - | 36 | 40 | 40 | 56 | 40 |
+| golgari | 57 | 46 | 43 | 52 | 64 | - | 62 | 50 | 79 | 57 |
+| orzhov | 56 | 52 | 46 | 55 | 60 | 38 | - | 41 | 58 | 51 |
+| izzet | 37 | 54 | 34 | 57 | 60 | 50 | 59 | - | 68 | 52 |
+| bant | 38 | 42 | 30 | 20 | 44 | 21 | 42 | 32 | - | 34 |
 
 Monte Carlo beats the default pilot in mirrors (150 games, ±8, before the mulligan tables): green 62%, white 69%, blue 61%, izzet 58%, bant 55%.
-With it Golgari gains about 10 points and Izzet 6, White and Black lose 4-5, but White stays first and Bant last.
+With it Izzet gains about 9 points, Red 5 and Golgari 4; Black, White and Green lose 4-6, but White stays first and Bant last.
 
 ### A fairer field
 `white3` is White's TappedOut list with 2 Angelic Gift for 2 Veteran Swordsmith. `black2` has 2 Gorging Vulture
 and 2 Raise Dead for 2 Vampire Nighthawk and 2 Royal Assassin. `blue2` has 2 Cryptic Serpent for 2 Jalum Tome.
-`bant2` has 3 Wall of Blossoms and 3 Wall of Omens for 3 Portcullis Vine and 3 Jeskai Barricade.
+`bant2` has 3 Wall of Blossoms and 3 Wall of Omens for 3 Portcullis Vine and 3 Jeskai Barricade; `bant3` also has
+4 Hover Barrier for 2 Resolute Watchdog and 2 Scatter to the Winds. Tables with `bant3`; all variants are in `docs/matrix.json`.
 Default pilot, 3,000 games per pair (±1.8 points):
 
-| | green | red | white3 | black2 | blue2 | golgari | orzhov | izzet | bant2 | mean |
+| | green | red | white3 | black2 | blue2 | golgari | orzhov | izzet | bant3 | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 57 | 52 | 42 | 53 | 56 | 54 | 68 | 54 | 55 |
-| red | 43 | - | 49 | 39 | 51 | 60 | 41 | 54 | 48 | 48 |
-| white3 | 48 | 51 | - | 58 | 53 | 64 | 51 | 63 | 58 | 56 |
-| black2 | 58 | 61 | 42 | - | 47 | 65 | 36 | 55 | 66 | 54 |
-| blue2 | 47 | 49 | 47 | 53 | - | 61 | 49 | 64 | 62 | 54 |
-| golgari | 44 | 40 | 36 | 35 | 39 | - | 41 | 44 | 67 | 43 |
-| orzhov | 46 | 59 | 49 | 64 | 51 | 59 | - | 55 | 54 | 55 |
-| izzet | 32 | 46 | 37 | 45 | 36 | 56 | 45 | - | 59 | 44 |
-| bant2 | 46 | 52 | 42 | 34 | 38 | 33 | 46 | 41 | - | 41 |
+| green | - | 59 | 51 | 38 | 53 | 48 | 52 | 67 | 52 | 52 |
+| red | 41 | - | 48 | 41 | 52 | 54 | 40 | 54 | 44 | 47 |
+| white3 | 49 | 52 | - | 57 | 52 | 55 | 53 | 62 | 54 | 54 |
+| black2 | 62 | 59 | 43 | - | 46 | 53 | 36 | 53 | 55 | 51 |
+| blue2 | 47 | 48 | 48 | 54 | - | 46 | 45 | 64 | 53 | 50 |
+| golgari | 52 | 46 | 45 | 47 | 54 | - | 56 | 51 | 68 | 52 |
+| orzhov | 48 | 60 | 47 | 64 | 55 | 44 | - | 54 | 52 | 53 |
+| izzet | 33 | 46 | 38 | 47 | 36 | 49 | 46 | - | 57 | 44 |
+| bant3 | 48 | 56 | 46 | 45 | 47 | 32 | 48 | 43 | - | 46 |
 
-The same with Monte Carlo on both sides, 300 games per pair (±6 points):
+The same with Monte Carlo on both sides, at least 400 games per pair (±5 points):
 
-| | green | red | white3 | black2 | blue2 | golgari | orzhov | izzet | bant2 | mean |
+| | green | red | white3 | black2 | blue2 | golgari | orzhov | izzet | bant3 | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 53 | 51 | 35 | 47 | 42 | 44 | 61 | 51 | 48 |
-| red | 47 | - | 56 | 46 | 59 | 55 | 44 | 49 | 51 | 51 |
-| white3 | 49 | 44 | - | 51 | 51 | 46 | 44 | 58 | 51 | 49 |
-| black2 | 65 | 54 | 49 | - | 49 | 48 | 30 | 44 | 63 | 50 |
-| blue2 | 53 | 41 | 49 | 51 | - | 37 | 42 | 55 | 55 | 48 |
-| golgari | 58 | 45 | 54 | 52 | 63 | - | 59 | 55 | 74 | 57 |
-| orzhov | 56 | 56 | 56 | 70 | 58 | 41 | - | 50 | 50 | 55 |
-| izzet | 39 | 51 | 42 | 56 | 45 | 45 | 50 | - | 67 | 49 |
-| bant2 | 49 | 49 | 49 | 37 | 45 | 26 | 50 | 33 | - | 42 |
+| green | - | 48 | 46 | 30 | 51 | 43 | 44 | 63 | 44 | 46 |
+| red | 52 | - | 52 | 46 | 58 | 54 | 48 | 46 | 46 | 50 |
+| white3 | 54 | 48 | - | 49 | 50 | 44 | 50 | 50 | 46 | 49 |
+| black2 | 70 | 54 | 51 | - | 49 | 48 | 31 | 44 | 56 | 50 |
+| blue2 | 49 | 42 | 50 | 51 | - | 35 | 42 | 51 | 47 | 46 |
+| golgari | 57 | 46 | 56 | 52 | 65 | - | 62 | 50 | 68 | 57 |
+| orzhov | 56 | 52 | 50 | 69 | 58 | 38 | - | 41 | 49 | 52 |
+| izzet | 37 | 54 | 50 | 56 | 49 | 50 | 59 | - | 58 | 52 |
+| bant3 | 56 | 54 | 54 | 44 | 53 | 32 | 51 | 42 | - | 48 |
 
-With the default pilot and the original Black instead, Black averages 63; with `white2`, White averages 58 (against the original Black).
 `data/pool.json` lists more cards from the maybeboards that are described and can be tried on the web page.
 
 ## How it works
