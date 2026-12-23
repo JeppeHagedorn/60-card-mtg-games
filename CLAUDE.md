@@ -43,4 +43,7 @@
 - `matrix --first K`: only the pairs of the first K decks; `hands --only DECK`: only these tables. A long run reads `data/` at the start of every part:
   give it a copy (`--root` or another directory), or an edit changes it halfway.
 - `ptron` with its three Breath Weapons in the main deck for Cryogen Relic: 30.2 against 29.9, better against White, Red and Elves, worse against the blue decks and Affinity.
+- With unbounded mana the strong pilot chooses without rollouts and repeats an ability 40 times at once (Bant's turn of drawing and casting its deck took
+  minutes): same results (400 paired games of `bant3`: +1, -3), 4 times faster. `land_options` tries every land out for the decks with loops: once per kind.
+- Pauper strong table (1,000 games per pair): measured before that change.
 - Known and left: blockers aren't exchanged to stop lethal trample damage; Fireblast sometimes gives up the last two lands for a creature; no block just to trade at a high life total.

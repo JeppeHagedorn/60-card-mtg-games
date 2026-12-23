@@ -791,6 +791,8 @@ impl Game {
     pub fn main_phase(&mut self) {
         let p = self.active;
         if self.is_human(p) { return self.human_main(p) }
+        // with unbounded mana: the ability used last and how often in a row, and those used enough
+        let (mut last, mut times, mut enough) = (Action::Pass, 0, vec![]);
         for _ in 0..80 {
             if self.over || !self.pl[p as usize].alive { return }
             // a land that returns another waits until that one's mana is spent
@@ -816,7 +818,8 @@ impl Game {
             if self.burn_out(p, false) { return }
             // the hand may have changed
             if late.is_some() { late = self.land.and_then(|c| self.find_land(p, c)).map(Action::Land) }
-            let acts = self.actions(p, false);
+            let mut acts = self.actions(p, false);
+            acts.retain(|a| !enough.contains(a));
             if acts.is_empty() {
                 let Some(l) = late else { return };
                 self.act(p, l);
@@ -824,7 +827,8 @@ impl Game {
                 continue;
             }
             let r = self.ranked(p, acts);
-            let a = match self.mc.filter(|m| m.seats >> p & 1 == 1) {
+            // (with unbounded mana it plays most of its cards anyway: no rollouts before each)
+            let a = match self.mc.filter(|m| m.seats >> p & 1 == 1 && !self.pl[p as usize].infinite) {
                 Some(mc) => self.mc_main(p, &r, mc),
                 None => if r[0].0 > EPS { r[0].1 } else { Action::Pass },
             };
@@ -833,6 +837,13 @@ impl Game {
                 (Action::Pass, None) => return,
                 (Action::Pass, Some(l)) => self.act(p, l),
                 _ => self.act(p, a),
+            }
+            times = if a == last { times + 1 } else { 1 };
+            last = a;
+            // the rest at once, without weighing the same choice again each time
+            if times == 3 && self.pl[p as usize].infinite && matches!(a, Action::Ability(..)) {
+                for _ in 0..40 { if self.over || !self.legal(p, a) { break } self.act(p, a) }
+                enough.push(a);
             }
             self.frame();
         }
