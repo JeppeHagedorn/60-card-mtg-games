@@ -19,21 +19,21 @@ Written in Rust; the engine is adapted from a Commander pod simulator.
 
 Pauper, a tab of its own on the page: two own decks and eight lists from tournaments in December 2026 (via MTGTop8).
 
-| slug | deck | cards approximated / different cards | win % | list |
+| slug | deck | cards approximated / different cards | win %, fast / strong pilot | list |
 |---|---|---|---|---|
-| `prally` | Red: hasty attackers | 1 / 14 | 75 | Selickij Nikita, 3rd-4th, New Year Tournament 2026, 21 Dec 2026 |
-| `pbogles` | Bogles: hexproof and Auras | 3 / 16 | 73 | QueMario, 2nd, MTGO Challenge 32, 13 Dec 2026 |
-| `pwhite` | White: weenies | 2 / 13 | 66 | Akileo, 1st, Challenger #5 (Infinity420), 21 Dec 2026 |
-| `pburn` | Burn: madness | 0 / 12 | 54 | Edoardonessi, 2nd, IPT The Event Before Christmas, 20 Dec 2026 |
-| `pelves` | Elves: mana and big creatures | 4 / 15 | 49 | Raffaele Squeglia, 1st, LPCaserta Road to Paupergeddon, 21 Dec 2026 |
-| `paffinity` | Affinity: Grixis artifacts | 2 / 19 | 44 | Lorenzo Bachiorri, 1st, IPT The Event Before Christmas, 20 Dec 2026 |
-| `pblack` | Black: devotion | 3 / 18 | 41 | own list |
-| `pterror` | Terror: blue spells and serpents | 3 / 15 | 37 | Zinov'ev Egor, 2nd, New Year Tournament 2026, 21 Dec 2026 |
-| `ptron` | Tron: pingers | 3 / 22 | 31 | own list |
-| `pfaeries` | Faeries: blue-black control | 2 / 22 | 29 | BrentJ, 2nd, MTGO Challenge 16, 22 Dec 2026 |
+| `prally` | Red: hasty attackers | 1 / 14 | 75 / 67 | Selickij Nikita, 3rd-4th, New Year Tournament 2026, 21 Dec 2026 |
+| `pbogles` | Bogles: hexproof and Auras | 3 / 16 | 73 / 76 | QueMario, 2nd, MTGO Challenge 32, 13 Dec 2026 |
+| `pwhite` | White: weenies | 2 / 13 | 66 / 66 | Akileo, 1st, Challenger #5 (Infinity420), 21 Dec 2026 |
+| `pburn` | Burn: madness | 0 / 12 | 54 / 52 | Edoardonessi, 2nd, IPT The Event Before Christmas, 20 Dec 2026 |
+| `pelves` | Elves: mana and big creatures | 4 / 15 | 49 / 47 | Raffaele Squeglia, 1st, LPCaserta Road to Paupergeddon, 21 Dec 2026 |
+| `paffinity` | Affinity: Grixis artifacts | 2 / 19 | 44 / 48 | Lorenzo Bachiorri, 1st, IPT The Event Before Christmas, 20 Dec 2026 |
+| `pblack` | Black: devotion | 3 / 18 | 41 / 39 | own list |
+| `pterror` | Terror: blue spells and serpents | 3 / 15 | 37 / 40 | Zinov'ev Egor, 2nd, New Year Tournament 2026, 21 Dec 2026 |
+| `ptron` | Tron: pingers | 3 / 22 | 31 / 32 | own list |
+| `pfaeries` | Faeries: blue-black control | 2 / 22 | 29 / 34 | BrentJ, 2nd, MTGO Challenge 16, 22 Dec 2026 |
 
-Win %: the average against the other nine with the default pilot, 2,000 games per pair (each pair ±2.2). Fast attackers do better here than in
-tournaments and the blue decks worse: the pilot looks one play ahead, which is enough to attack and not to play a reactive game.
+Win %: the average against the other nine with the default pilot (2,000 games per pair, ±2.2 each) and with Monte Carlo (150 per pair, ±8 each). Fast attackers do better here than in
+tournaments and the blue decks worse: the pilots look a play or a few turns ahead, which is enough to attack and not to play a reactive game.
 Faeries is among the most played decks in real life and last here. Single games, without sideboards. Not included: the combo decks (Balustrade
 Spy, Ruby Storm), whose winning turn is a long chain that this pilot wouldn't find. `prally` has 61 cards, as registered.
 
