@@ -1888,3 +1888,73 @@ fn a_ninja_waits_for_the_attack() {
     t.0.finish_turn();
     assert_eq!((t.n(0, "Ninja of the Deep Hours"), t.life(1)), (1, 18));
 }
+
+#[test]
+fn enough_toughness_stops_a_lethal_trampler() {
+    let mut t = T::duel("pbogles", "pfaeries");
+    let a = t.put(0, "Slippery Bogle", 1);
+    for n in ["Rancor", "Ancestral Mask", "Ancestral Mask"] {
+        t.put(0, "Forest", 3);
+        t.hand(0, n);
+        t.aim(a);
+    }
+    t.put(1, "Faerie Seer", 1); // 1/1
+    t.put(1, "Augur of Bolas", 1); // 1/3
+    // either alone lets too much through
+    t.0.pl[1].life = t.at(a).p - 3;
+    let mut v = vec![(a, 1u8, vec![])];
+    t.0.choose_blocks(1, &mut v);
+    assert_eq!(v[0].2.len(), 2);
+    // here the Augur alone is enough
+    t.0.pl[1].life = t.at(a).p - 2;
+    let mut v = vec![(a, 1u8, vec![])];
+    t.0.choose_blocks(1, &mut v);
+    assert_eq!(v[0].2.len(), 1);
+}
+#[test]
+fn a_counterspell_is_answered_with_another() {
+    let mut t = T::duel("pterror", "pfaeries");
+    t.put(0, "Island", 9);
+    t.hand(0, "Tolarian Terror");
+    t.hand(0, "Dispel");
+    t.put(1, "Island", 2);
+    t.hand(1, "Counterspell");
+    let h = t.0.pl[0].hand.iter().position(|&c| c == t.c("Tolarian Terror")).unwrap();
+    t.0.act(0, Action::Cast(From::Hand(h), 0));
+    assert_eq!((t.n(0, "Tolarian Terror"), t.0.pl[0].hand.len(), t.0.pl[1].hand.len()), (1, 0, 0));
+}
+#[test]
+fn mana_is_kept_for_a_playable_exiled_card() {
+    let mut t = T::duel("prally", "pwhite");
+    t.0.pl[0].pool = [0, 0, 0, 1, 1, 0];
+    t.hand(0, "Gingerbrute");
+    let card = t.c("Lightning Bolt");
+    let until = t.0.turn;
+    t.0.pl[0].exile.push(Playable { card, until, burn: 0, after: 0, free: false });
+    t.cast(0);
+    assert_eq!(t.0.pl[0].pool, [0, 0, 0, 1, 0, 0]);
+}
+#[test]
+fn a_spell_with_a_limit_counters_first() {
+    let mut t = T::duel("pburn", "pfaeries");
+    t.put(1, "Island", 4);
+    t.hand(1, "Counterspell");
+    t.hand(1, "Spellstutter Sprite");
+    let bolt = t.c("Lightning Bolt");
+    t.0.set = Box::leak(Box::new(Settings { counter: -99.0, ..Settings::default() }));
+    assert!(t.0.countered(0, bolt, 0, 0).is_some());
+    assert_eq!(t.0.pl[1].hand, vec![t.c("Counterspell")]);
+}
+
+#[test]
+fn two_galvanic_blasts_kill_together() {
+    let mut t = T::duel("prally", "pwhite");
+    t.0.pl[1].life = 4;
+    t.put(1, "Leonardo, Big Brother", 1);
+    t.put(0, "Mountain", 2);
+    t.hand(0, "Galvanic Blast");
+    t.hand(0, "Galvanic Blast");
+    t.0.pl[0].land_drops = 0;
+    t.0.main_phase();
+    assert!(t.0.over);
+}

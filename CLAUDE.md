@@ -34,5 +34,6 @@
 - `run A,B --off BITS`: the first deck plays without parts of the pilot (`on(p, bit)` in `pilot.rs`), to measure each. Gains at +-1 (12,000 games):
   6 noncreature permanents worth less in hand than in play (Golgari +9.5: its Equipment was never cast), 9 lethal burn in several spells (Burn +5),
   0 mana kept for a Ninja (Faeries +4), 3 real cost of cards that get cheaper (Terror +2.7), 8 a land found is played in the trial (Elves +2.4, Terror +1).
+  10 answering a counterspell with another (Faeries +4.7 against Terror, Terror +3.5 back; `contested` is the spell it is about).
   Bits 1, 2, 4, 7, 12 (reactive play) +0.3 to +1 each, 5 and 11 neutral.
 - Known and left: Fireblast sometimes gives up the last two lands for a creature; no block just to trade at a high life total.

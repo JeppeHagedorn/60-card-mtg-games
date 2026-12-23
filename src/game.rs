@@ -309,6 +309,8 @@ pub struct Game {
     pub aim: u32,
     /// all damage goes to the opponent: a sequence that kills
     pub face: bool,
+    /// the spell that counterspells are being cast over: caster, card, X, target
+    pub contested: Option<(u8, CardId, i32, u32)>,
     pub fizzled: bool,
     /// phased out, each with the permanent that keeps it away
     pub phased: Vec<(u32, Perm)>,
@@ -381,7 +383,7 @@ impl Game {
         let mut g = Game {
             db, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, initiative: None, unblocked: vec![], ninjas: vec![], extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, land: None, queue: vec![], log: None, frames: vec![], human: None, stats: Stats::default(), mc: None, over: false, passed: false,
-            aim: 0, face: false, phased: vec![], surcharge: 0, fizzled: false, looping: false, died: 0, fog: false, lw: 3.0,
+            aim: 0, face: false, contested: None, phased: vec![], surcharge: 0, fizzled: false, looping: false, died: 0, fog: false, lw: 3.0,
         };
         for p in 0..decks.len() as u8 {
             let mut of: Vec<(CardId, f32)> = vec![];
@@ -402,7 +404,7 @@ impl Game {
             db: self.db, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, initiative: self.initiative, unblocked: self.unblocked.clone(), ninjas: self.ninjas.clone(), extra_combat: self.extra_combat, next_id: self.next_id,
             depth: self.depth, hidden: self.hidden, land: self.land, queue: self.queue.clone(), log: None, frames: vec![], human: None, stats: self.stats.clone(), mc: self.mc,
-            over: self.over, passed: self.passed, aim: self.aim, face: self.face, phased: self.phased.clone(), surcharge: self.surcharge, fizzled: self.fizzled, looping: self.looping, died: self.died, fog: self.fog, lw: self.lw,
+            over: self.over, passed: self.passed, aim: self.aim, face: self.face, contested: None, phased: self.phased.clone(), surcharge: self.surcharge, fizzled: self.fizzled, looping: self.looping, died: self.died, fog: self.fog, lw: self.lw,
         }
     }
     pub fn def(&self, c: CardId) -> &'static Card {
@@ -735,7 +737,8 @@ impl Game {
         let mut order = [5, 0, 1, 2, 3, 4];
         if g > 0 && pool[..5].iter().filter(|&&n| n > 0).count() > 1 {
             // the colours that the hand needs least go first
-            let need = |c: usize| self.pl[p as usize].hand.iter().map(|&x| self.def(x).cost.c[c] as i32).sum::<i32>();
+            let q = &self.pl[p as usize];
+            let need = |c: usize| q.hand.iter().copied().chain(q.exile.iter().filter(|e| e.until >= self.turn && e.after <= self.turn).map(|e| e.card)).map(|x| self.def(x).cost.c[c] as i32).sum::<i32>();
             order[1..].sort_by_key(|&c| need(c));
         }
         for c in order {
@@ -2617,9 +2620,9 @@ impl Game {
             // a trial copy doesn't know the other hands
             if self.depth > 0 { continue }
             let (mut wants, mut asked) = (None, vec![]);
-            // the narrowest first, then the cheapest
+            // one with a limit on the mana value first, then the narrowest, then the cheapest
             let mut order: Vec<usize> = (0..self.pl[q as usize].hand.len()).filter(|&h| self.counterspell(self.pl[q as usize].hand[h]).is_some()).collect();
-            order.sort_by(|&a, &b| { let v = |h: usize| { let c = self.pl[q as usize].hand[h]; (self.reach(q, c), self.def(c).mv) }; v(a).partial_cmp(&v(b)).unwrap() });
+            order.sort_by(|&a, &b| { let v = |h: usize| { let c = self.pl[q as usize].hand[h]; (!matches!(self.counterspell(c), Some((Fx::Counter { max: Some(_), .. }, _))), self.reach(q, c), self.def(c).mv) }; v(a).partial_cmp(&v(b)).unwrap() });
             for h in order {
                 let k = self.pl[q as usize].hand[h];
                 // a creature that counters as it enters counts itself
@@ -2636,7 +2639,10 @@ impl Game {
                     if self.choose(q, format!("Your opponent casts {}", self.def(card).name), Some(card), &of, (wants == Some(true)) as usize) == 0 || self.over { continue }
                 }
                 say!(self, "  {} responds:", self.name(q));
+                let outer = self.contested;
+                self.contested = outer.or(Some((p, card, x, aim)));
                 self.act(q, Action::Cast(From::Hand(h), n));
+                self.contested = outer;
                 // the counterspell may itself have been countered
                 if self.fizzled { break }
                 if let Some(more) = &self.def(k).r.awaken {

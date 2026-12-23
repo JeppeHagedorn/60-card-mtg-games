@@ -441,16 +441,16 @@ impl Game {
         let all = self.removal_targets(to, how, c);
         // an Aura or Equipment is worth what its creature loses without it
         if self.depth < 2 && all.len() > 1 && all.iter().any(|&i| self.bf[i].attached != 0) {
-            let mut seen: Vec<(CardId, u32, u8, f32)> = vec![];
+            let mut seen: Vec<(CardId, u32, u8, i32, f32)> = vec![];
             return all.into_iter().map(|i| {
                 let m = &self.bf[i];
-                let v = seen.iter().find(|x| (x.0, x.1, x.2) == (m.card, m.attached, m.ctrl)).map(|x| x.3).unwrap_or_else(|| {
+                let v = seen.iter().find(|x| (x.0, x.1, x.2, x.3) == (m.card, m.attached, m.ctrl, m.counters)).map(|x| x.4).unwrap_or_else(|| {
                     let mut g = self.probe();
                     g.leave(i, how);
                     g.settle();
                     g.score(c.ctrl, &w)
                 });
-                if self.ty(m) & CREATURE == 0 { seen.push((m.card, m.attached, m.ctrl, v)) }
+                if self.ty(m) & CREATURE == 0 { seen.push((m.card, m.attached, m.ctrl, m.counters, v)) }
                 (i, v)
             }).max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
         }
@@ -489,7 +489,16 @@ impl Game {
         let mut g = self.probe();
         g.resolve_aimed(p, card, x, false, aim, None);
         g.settle();
-        self.score(q, &w) - g.score(q, &w) > self.set.counter
+        let mut gain = self.score(q, &w) - g.score(q, &w);
+        // a counterspell is worth what happens to the spell it was cast over
+        if let (Some((o, c, x, aim)), true) = (self.contested, self.on(q, 10)) {
+            let mut g = self.probe();
+            g.resolve_aimed(o, c, x, false, aim, None);
+            g.settle();
+            let v = self.score(q, &w) - g.score(q, &w);
+            gain += if o == q { -v } else { v };
+        }
+        gain > self.set.counter
     }
 
     // ---- main phase
@@ -655,7 +664,7 @@ impl Game {
             for k in 0..d.r.act.len() {
                 let a = Action::Ability(m.id, k as u8);
                 let useful = match d.r.act[k].fx.first() { Some(Fx::PlayHidden) => m.hidden.is_some(), _ => true };
-                if !d.r.act[k].combat && useful && self.legal(p, a) {
+                if !d.r.act[k].combat && useful && !(ninja && !d.r.act[k].strike && d.r.act[k].cost.mv() > 0) && self.legal(p, a) {
                     out.push(a);
                     if some <= 4 || d.r.act[k].sac_other.is_some() { out.extend(self.repeats(p, m.id, k as u8)) }
                 }
@@ -684,7 +693,7 @@ impl Game {
                 }
             }
             for (i, &c) in q.hand.iter().enumerate() {
-                if self.def(c).r.cycle.is_some() && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
+                if self.def(c).r.cycle.is_some() && !(ninja && q.land_drops <= 0) && self.legal(p, Action::Cycle(i)) { out.push(Action::Cycle(i)) }
             }
         }
         out
@@ -778,6 +787,8 @@ impl Game {
                 late = Some(Action::Land(f));
             }
             if self.burn_out(p, false) { return }
+            // the hand may have changed
+            if late.is_some() { late = self.land.and_then(|c| self.find_land(p, c)).map(Action::Land) }
             let acts = self.actions(p, false);
             if acts.is_empty() {
                 let Some(l) = late else { return };
@@ -802,7 +813,12 @@ impl Game {
     fn burn_out(&mut self, p: u8, instant: bool) -> bool {
         if !self.on(p, 9) || self.depth > 0 || self.pl.len() != 2 { return false }
         let Some(&foe) = self.opps(p).first() else { return true };
-        let burns = |g: &Game, c: CardId| g.def(c).r.spell.iter().any(|f| matches!(f, Fx::Damage { to: Sel::AnyTarget | Sel::Opps, .. }));
+        let burns = |g: &Game, c: CardId| g.def(c).r.spell.iter().any(|f| match f {
+            Fx::Damage { to: Sel::AnyTarget | Sel::Opps, .. } => true,
+            // metalcraft
+            Fx::When { then, .. } => then.iter().any(|f| matches!(f, Fx::Damage { to: Sel::AnyTarget, .. })),
+            _ => false,
+        });
         for _ in 0..12 {
             let q = &self.pl[p as usize];
             if self.over || !q.alive { return self.over }
@@ -1096,6 +1112,45 @@ impl Game {
                 incoming -= stops(a, &can);
                 free.retain(|x| !can.contains(x));
                 blocks[k].2 = can.iter().map(|&i| self.bf[i].id).collect();
+            }
+        }
+        // still lethal through trample: more toughness in the way, if that saves the player
+        if incoming >= life {
+            let mut plan: Vec<(usize, Vec<usize>)> = order.iter().copied().filter(|&k| self.bf[self.idx(blocks[k].0).unwrap()].kw & TRAMPLE != 0)
+                .map(|k| (k, blocks[k].2.iter().filter_map(|&b| self.idx(b)).collect())).collect();
+            let of = |k: usize| &self.bf[self.idx(blocks[k].0).unwrap()];
+            while incoming >= life {
+                let mut best: Option<(i32, f32, usize, usize)> = None;
+                for (j, (k, by)) in plan.iter().enumerate() {
+                    let a = of(*k);
+                    if by.is_empty() && blockers_needed(a.kw) > 1 { continue }
+                    for &b in free.iter().filter(|&&b| self.can_block(&self.bf[b], a.kw)) {
+                        let gain = stops(a, &[&by[..], &[b]].concat()) - stops(a, by);
+                        if gain > 0 && best.map_or(true, |x| (gain, -lose(b)) > (x.0, x.1)) { best = Some((gain, -lose(b), j, b)) }
+                    }
+                }
+                let Some((gain, _, j, b)) = best else { break };
+                incoming -= gain;
+                plan[j].1.push(b);
+                free.retain(|&x| x != b);
+            }
+            if incoming < life {
+                // and nobody who isn't needed for it
+                for (k, by) in &mut plan {
+                    let a = of(*k);
+                    let mut all = by.clone();
+                    all.sort_by(|&x, &y| lose(y).total_cmp(&lose(x)));
+                    for b in all {
+                        let less: Vec<usize> = by.iter().copied().filter(|&x| x != b).collect();
+                        let back = stops(a, by) - stops(a, &less);
+                        if incoming + back < life && (less.is_empty() || less.len() >= blockers_needed(a.kw)) {
+                            incoming += back;
+                            *by = less;
+                        }
+                    }
+                }
+                let ids: Vec<(usize, Vec<u32>)> = plan.into_iter().map(|(k, by)| (k, by.iter().map(|&i| self.bf[i].id).collect())).collect();
+                for (k, by) in ids { blocks[k].2 = by }
             }
         }
     }
