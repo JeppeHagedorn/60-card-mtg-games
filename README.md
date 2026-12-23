@@ -100,7 +100,7 @@ Both sides with Monte Carlo (`--mc 16`), 1,000 games per pair (±3 points per ma
 | bant | 40 | 41 | 30 | 19 | 46 | 19 | 41 | 30 | - | 33 |
 
 Monte Carlo beats the default pilot in mirrors (150 games, ±8, before the mulligan tables): green 62%, white 69%, blue 61%, izzet 58%, bant 55%.
-With it Izzet gains about 9 points, Red 5 and Golgari 4; Black, White and Green lose 4-6, but White stays first and Bant last.
+With it Izzet gains about 8 points, Golgari 5 and Red 3; White loses 6, Black and Green 4, Blue 3. White stays first and Bant last.
 
 ### A fairer field
 `white3` is White's TappedOut list with 2 Angelic Gift for 2 Veteran Swordsmith. `black2` has 2 Gorging Vulture
