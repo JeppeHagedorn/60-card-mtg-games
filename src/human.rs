@@ -243,7 +243,7 @@ impl Game {
                 let c = card(f).unwrap();
                 json!({"kind": "cast", "card": nm(Some(c)), "hand": hand(f), "how": format!("as an Aura, X = {x}"), "cost": self.bestow_cost(c, x).map_or(0, |k| k.mv()), "on": id})
             }
-            Action::Repeat(id, k, _) => self.tell_act(p, Action::Ability(id, k)),
+            Action::Repeat(id, k, n) => { let mut v = self.tell_act(p, Action::Ability(id, k)); v["how"] = json!(format!("{} {n} times", v["how"].as_str().unwrap_or("")).trim()); v }
             Action::GyAbility(k, _) => json!({"kind": "use", "card": nm(Some(self.pl[p as usize].gy[k])), "how": "in the graveyard"}),
             Action::Equip(e, t) => {
                 let d = self.def(self.bf[self.idx(e).unwrap()].card);

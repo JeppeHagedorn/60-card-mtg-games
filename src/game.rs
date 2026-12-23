@@ -110,6 +110,10 @@ pub struct Playable {
 
 #[derive(Clone)]
 pub struct Player {
+    /// parts of the pilot switched off, for comparisons
+    pub off: u32,
+    /// for each counterspell in the deck: the share of the opponents' spells it can counter
+    pub reach: std::sync::Arc<[(CardId, f32)]>,
     pub deck: u8,
     pub alive: bool,
     pub life: i32,
@@ -303,6 +307,8 @@ pub struct Game {
     /// Monte Carlo passed in the second main phase: nothing more this turn
     pub passed: bool,
     pub aim: u32,
+    /// all damage goes to the opponent: a sequence that kills
+    pub face: bool,
     pub fizzled: bool,
     /// phased out, each with the permanent that keeps it away
     pub phased: Vec<(u32, Perm)>,
@@ -369,14 +375,26 @@ impl Game {
                 deck: d as u8, alive: true, life: if dk.commander.is_some() { 40 } else { 20 }, hand: vec![], library, gy: vec![], gone: vec![], poison: 0, known: 0, spells: 0, drawn: 0, attackers: 0, energy: 0, room: 0, copies: 0, infinite: false, drain: 0, emblem: false, tdmg: false,
                 lw: if dk.commander.is_some() { 3.0 } else { set.life_w }, exile: vec![], pool: [0; 6],
                 land_drops: 0, cmd_zone: dk.commander.is_some(), tax: 0, cmd_dmg: [0; 4], dmg_turn: 0, entered: 0,
-                gy_cards: dk.cards.iter().any(|&c| db.cards[c as usize].gy), out_turn: 0, greedy: false, flat: false, land_count: false,
+                gy_cards: dk.cards.iter().any(|&c| db.cards[c as usize].gy), out_turn: 0, greedy: false, flat: false, land_count: false, off: 0, reach: std::sync::Arc::from([]),
             }
         }).collect();
-        Game {
+        let mut g = Game {
             db, set, rng, pl, bf: vec![], turn: 0, active: 0, phase: Phase::Main1, monarch: None, initiative: None, unblocked: vec![], ninjas: vec![], extra_combat: 0,
             next_id: 1, depth: 0, hidden: false, land: None, queue: vec![], log: None, frames: vec![], human: None, stats: Stats::default(), mc: None, over: false, passed: false,
-            aim: 0, phased: vec![], surcharge: 0, fizzled: false, looping: false, died: 0, fog: false, lw: 3.0,
+            aim: 0, face: false, phased: vec![], surcharge: 0, fizzled: false, looping: false, died: 0, fog: false, lw: 3.0,
+        };
+        for p in 0..decks.len() as u8 {
+            let mut of: Vec<(CardId, f32)> = vec![];
+            for &c in &g.deck(p).cards {
+                let Some((Fx::Counter { f, .. }, _)) = g.counterspell(c) else { continue };
+                if of.iter().any(|x| x.0 == c) { continue }
+                let theirs: Vec<CardId> = g.opps(p).iter().flat_map(|&q| g.deck(q).cards.iter().copied()).filter(|&x| g.def(x).types & LAND == 0).collect();
+                let hit = theirs.iter().filter(|&&x| g.fits(f, &g.card_view(x, 1 - p.min(1)), p, 0)).count();
+                of.push((c, hit as f32 / theirs.len().max(1) as f32));
+            }
+            g.pl[p as usize].reach = of.into();
         }
+        g
     }
     /// A copy without the log.
     pub fn shallow(&self) -> Game {
@@ -384,7 +402,7 @@ impl Game {
             db: self.db, set: self.set, rng: self.rng.clone(), pl: self.pl.clone(), bf: self.bf.clone(), turn: self.turn,
             active: self.active, phase: self.phase, monarch: self.monarch, initiative: self.initiative, unblocked: self.unblocked.clone(), ninjas: self.ninjas.clone(), extra_combat: self.extra_combat, next_id: self.next_id,
             depth: self.depth, hidden: self.hidden, land: self.land, queue: self.queue.clone(), log: None, frames: vec![], human: None, stats: self.stats.clone(), mc: self.mc,
-            over: self.over, passed: self.passed, aim: self.aim, phased: self.phased.clone(), surcharge: self.surcharge, fizzled: self.fizzled, looping: self.looping, died: self.died, fog: self.fog, lw: self.lw,
+            over: self.over, passed: self.passed, aim: self.aim, face: self.face, phased: self.phased.clone(), surcharge: self.surcharge, fizzled: self.fizzled, looping: self.looping, died: self.died, fog: self.fog, lw: self.lw,
         }
     }
     pub fn def(&self, c: CardId) -> &'static Card {
@@ -714,7 +732,13 @@ impl Game {
         }
         let mut g = cost.g as i32 + turned.len() as i32;
         // the pool first, keeping nothing back
-        for c in [5, 0, 1, 2, 3, 4] {
+        let mut order = [5, 0, 1, 2, 3, 4];
+        if g > 0 && pool[..5].iter().filter(|&&n| n > 0).count() > 1 {
+            // the colours that the hand needs least go first
+            let need = |c: usize| self.pl[p as usize].hand.iter().map(|&x| self.def(x).cost.c[c] as i32).sum::<i32>();
+            order[1..].sort_by_key(|&c| need(c));
+        }
+        for c in order {
             let k = pool[c].min(g);
             pool[c] -= k;
             g -= k;
@@ -1462,7 +1486,11 @@ impl Game {
             Fx::Impulse { n, until, burn } => {
                 let n = self.num(n, c);
                 // "until your next turn's end" = this player's next turn in the rotation
-                let until = self.turn + if *until == Until::Eot { 0 } else { self.pl.iter().filter(|p| p.alive).count() as u32 };
+                let until = self.turn + if *until == Until::Eot { 0 } else {
+                    // on another player's turn it comes sooner
+                    let order = [vec![self.active], self.opps(self.active)].concat();
+                    match order.iter().position(|&q| q == me) { Some(k) if k > 0 => k as u32, _ => self.pl.iter().filter(|p| p.alive).count() as u32 }
+                };
                 for _ in 0..n {
                     let Some(card) = self.pop_top(me) else { break };
                     say!(self, "    exiles {} (playable)", self.def(card).name);
@@ -1765,8 +1793,9 @@ impl Game {
             Fx::Scry { n, gy } => {
                 let seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(me)).collect();
                 let (mut keep, mut away) = (vec![], vec![]);
+                let usual = if self.depth > 0 { 0.0 } else { self.typical(me) };
                 for k in seen {
-                    let stay = self.depth > 0 || self.want(me, k) >= 1.0;
+                    let stay = self.depth > 0 || self.want(me, k) >= if self.on(me, 7) { usual - 0.3 } else { 1.0 };
                     let to = if *gy { "To the graveyard" } else { "To the bottom" };
                     let of = [crate::human::Pick::Text("Keep on top".into()), crate::human::Pick::Text(to.into())];
                     if self.choose(me, format!("On top: {}", self.def(k).name), Some(k), &of, !stay as usize) == 0 { keep.push(k) } else { away.push(k) }
@@ -1839,7 +1868,7 @@ impl Game {
             Fx::Untap { to } => {
                 let all: Vec<usize> = match to { Sel::Target(f) => (0..self.bf.len()).filter(|&i| self.targetable(i, me) && self.fits(f, &self.view(i), me, c.src.id)).collect(), _ => self.sel_perms(to, c).into_iter().filter_map(|id| self.idx(id)).collect() };
                 // the one that gives most mana, or else blocks best
-                let v = |i: usize| if self.bf[i].ctrl != me || !self.bf[i].tapped { -1.0 } else { 3.0 * self.mana_at(&self.bf[i]) as f32 * (!self.bf[i].sick || self.bf[i].kw & HASTE != 0) as u8 as f32 + self.creature_value(i) };
+                let v = |i: usize| if self.bf[i].ctrl != me { if self.bf[i].tapped { -1.0 - self.creature_value(i) } else { -1.0 } } else if !self.bf[i].tapped { 0.0 } else { 3.0 * self.mana_at(&self.bf[i]) as f32 * (!self.bf[i].sick || self.bf[i].kw & HASTE != 0) as u8 as f32 + self.creature_value(i) };
                 let best = all.iter().copied().max_by(|&a, &b| v(a).total_cmp(&v(b)));
                 if let Some(i) = self.choose_perm(me, "What untaps?", c.src.card, all, best) {
                     say!(self, "    untaps {}", self.def(self.bf[i].card).name);
@@ -1863,7 +1892,7 @@ impl Game {
             Fx::Ponder { n } => {
                 let mut seen: Vec<CardId> = (0..*n).filter_map(|_| self.pop_top(me)).collect();
                 seen.sort_by(|&a, &b| self.want(me, a).total_cmp(&self.want(me, b)));
-                let bad = seen.last().map_or(false, |&k| self.want(me, k) < 1.3);
+                let bad = seen.last().map_or(false, |&k| self.want(me, k) < if self.on(me, 7) && self.depth == 0 { self.typical(me) } else { 1.3 });
                 let names: Vec<&str> = seen.iter().rev().map(|&k| self.def(k).name.as_str()).collect();
                 let of = ["Put them back in an order", "Shuffle"].map(|s| crate::human::Pick::Text(s.into()));
                 if self.choose(me, format!("On top: {}", names.join(", ")), Some(c.src.card), &of, bad as usize) == 1 {
@@ -2122,7 +2151,7 @@ impl Game {
                 let mut c = self.def(self.bf[i].card).r.act[k as usize].cost;
                 for x in &mut c.c { *x *= n }
                 c.g *= n;
-                self.legal(p, Action::Ability(id, k)) && self.can_pay(p, &c, None, 0)
+                self.has_sacrifice(p, &self.def(self.bf[i].card).r.act[k as usize].sac_other, id, n as usize) && self.legal(p, Action::Ability(id, k)) && self.can_pay(p, &c, None, 0)
             }
             Action::Equip(e, t) => {
                 let (Some(i), Some(j)) = (self.idx(e), self.idx(t)) else { return false };
@@ -2268,6 +2297,26 @@ impl Game {
                 }
             }
             Action::Repeat(id, k, n) => {
+                let v = self.view(self.idx(id).unwrap());
+                let ab = &self.def(v.card).r.act[k as usize];
+                if let Some(f) = &ab.sac_other {
+                    // all of them in response to each other: the later ones don't need the source any more
+                    say!(self, "  activate {} {n} times", self.def(v.card).name);
+                    for _ in 0..n {
+                        self.pay(p, &ab.cost, None, id);
+                        let s = self.sacrifice_for(p, f, id, v.card);
+                        let j = self.idx(s).unwrap();
+                        say!(self, "    sacrifices {}", self.def(self.bf[j].card).name);
+                        self.leave(j, How::Destroy);
+                    }
+                    for _ in 0..n {
+                        if self.over { return }
+                        let mut c = self.ctx(p, v);
+                        self.run(&ab.fx, &mut c);
+                        self.settle();
+                    }
+                    return;
+                }
                 for _ in 0..n {
                     if self.over || !self.legal(p, Action::Ability(id, k)) { return }
                     self.act(p, Action::Ability(id, k));
@@ -2546,6 +2595,10 @@ impl Game {
     pub fn active_copiers(&self, p: u8) -> i32 {
         self.bf.iter().filter(|m| m.ctrl == p && self.def(m.card).r.copies_at > 0 && m.charge >= self.def(m.card).r.copies_at).count() as i32
     }
+    /// The share of the opponents' spells that p's counterspell can counter (1 for a card that isn't in the deck).
+    pub fn reach(&self, p: u8, c: CardId) -> f32 {
+        self.pl[p as usize].reach.iter().find(|x| x.0 == c).map_or(1.0, |x| x.1)
+    }
     /// What makes this card a counterspell, and whether it is a creature with flash.
     pub fn counterspell(&self, c: CardId) -> Option<(&'static Fx, bool)> {
         let d = self.def(c);
@@ -2564,7 +2617,10 @@ impl Game {
             // a trial copy doesn't know the other hands
             if self.depth > 0 { continue }
             let (mut wants, mut asked) = (None, vec![]);
-            for h in 0..self.pl[q as usize].hand.len() {
+            // the narrowest first, then the cheapest
+            let mut order: Vec<usize> = (0..self.pl[q as usize].hand.len()).filter(|&h| self.counterspell(self.pl[q as usize].hand[h]).is_some()).collect();
+            order.sort_by(|&a, &b| { let v = |h: usize| { let c = self.pl[q as usize].hand[h]; (self.reach(q, c), self.def(c).mv) }; v(a).partial_cmp(&v(b)).unwrap() });
+            for h in order {
                 let k = self.pl[q as usize].hand[h];
                 // a creature that counters as it enters counts itself
                 let Some((tax, exile)) = self.counterspell(k).and_then(|(fx, body)| match fx {
@@ -2718,15 +2774,26 @@ impl Game {
         }
     }
     /// From wherever this turn is to its end.
+    /// Mana is lost when a phase ends (not with a loop running, which could be repeated).
+    pub fn empty_pools(&mut self) {
+        for i in 0..self.pl.len() {
+            let q = &self.pl[i];
+            if q.infinite || q.pool == [0; 6] { continue }
+            let keep = self.bf.iter().any(|m| m.ctrl == i as u8 && self.def(m.card).r.keep_red);
+            self.pl[i].pool = [0, 0, 0, if keep { self.pl[i].pool[3] } else { 0 }, 0, 0];
+        }
+    }
     pub fn finish_turn(&mut self) {
         let p = self.active;
         let ok = |g: &Game| !g.over && g.pl[p as usize].alive;
         if self.phase == Phase::Main1 && ok(self) {
             self.main_phase();
+            self.empty_pools();
             self.phase = Phase::Combat;
         }
         if self.phase == Phase::Combat && ok(self) {
             self.combats(None);
+            self.empty_pools();
             self.phase = Phase::Main2;
         }
         if ok(self) && !self.passed { self.main_phase() }

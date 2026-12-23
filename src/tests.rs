@@ -1759,3 +1759,132 @@ fn mana_never_costs_the_creature_it_is_paid_for() {
     t.0.act(0, Action::Ninja(0, e));
     assert_eq!((t.n(0, "Ninja of the Deep Hours"), t.n(0, "Faerie Seer"), t.n(0, "Eldrazi Spawn 0/1")), (1, 0, 0));
 }
+
+// ---- found by the audit of the Pauper decks
+#[test]
+fn a_block_saves_only_what_a_trampler_does_not_carry_through() {
+    let mut t = T::duel("pbogles", "pwhite");
+    let b = t.put(0, "Slippery Bogle", 1);
+    t.put(1, "Novice Inspector", 1);
+    for n in ["Rancor", "Ancestral Mask", "Ancestral Mask"] {
+        t.put(0, "Forest", 3);
+        t.hand(0, n);
+        t.aim(b);
+    }
+    assert!(t.at(b).p >= 7);
+    let blocks = |t: &T| { let mut v = vec![(b, 1u8, vec![])]; t.0.choose_blocks(1, &mut v); v[0].2.len() };
+    assert_eq!(blocks(&t), 0, "at 20 life the block is a wasted creature");
+    // the two toughness it absorbs keep the player alive
+    t.0.pl[1].life = t.at(b).p;
+    assert_eq!(blocks(&t), 1);
+}
+#[test]
+fn blocks_keep_the_initiative() {
+    let mut t = T::duel("paffinity", "pelves");
+    let a = t.put(0, "Myr Enforcer", 1);
+    t.put(1, "Avenging Hunter", 1);
+    let blocks = |t: &T| { let mut v = vec![(a, 1u8, vec![])]; t.0.choose_blocks(1, &mut v); v[0].2.len() };
+    t.0.initiative = Some(1);
+    assert_eq!(blocks(&t), 1);
+}
+#[test]
+fn removal_sees_what_an_aura_does() {
+    let mut t = T::duel("pelves", "pbogles");
+    let b = t.put(1, "Slippery Bogle", 1);
+    t.put(1, "Utopia Sprawl", 1);
+    // with these the Mask gives +6/+6
+    t.put(1, "Abundant Growth", 2);
+    let m = t.put(1, "Ancestral Mask", 1);
+    let i = t.0.idx(m).unwrap();
+    t.0.bf[i].attached = b;
+    t.0.refresh();
+    t.put(0, "Forest", 2);
+    t.gy(0, "Llanowar Elves");
+    t.hand(0, "Masked Vandal");
+    t.cast(0);
+    assert_eq!((t.n(1, "Ancestral Mask"), t.n(1, "Utopia Sprawl")), (0, 1));
+}
+#[test]
+fn krark_clan_shaman_several_times_at_once() {
+    let mut t = T::duel("paffinity", "pelves");
+    let k = t.put(0, "Krark-Clan Shaman", 1);
+    t.put(0, "Ichor Wellspring", 3);
+    t.put(1, "Masked Vandal", 1); // 1/3
+    t.put(1, "Avenging Hunter", 1); // 5/4
+    assert!(!t.0.legal(0, Action::Repeat(k, 0, 4)));
+    t.0.act(0, Action::Repeat(k, 0, 3));
+    assert_eq!((t.n(1, "Masked Vandal"), t.n(1, "Avenging Hunter"), t.n(0, "Krark-Clan Shaman"), t.n(0, "Ichor Wellspring")), (0, 1, 0, 0));
+}
+#[test]
+fn mana_of_the_right_colour_is_kept_and_does_not_outlive_the_phase() {
+    let mut t = T::duel("prally", "pwhite");
+    t.0.pl[0].pool = [0, 0, 0, 1, 1, 0];
+    t.hand(0, "Gingerbrute");
+    t.hand(0, "Lightning Bolt");
+    t.cast(0);
+    assert_eq!(t.0.pl[0].pool, [0, 0, 0, 1, 0, 0]);
+    t.0.empty_pools();
+    assert_eq!(t.0.pl[0].pool, [0; 6]);
+}
+#[test]
+fn an_exiled_card_lasts_until_the_end_of_the_next_turn() {
+    let mut t = T::duel("prally", "pwhite");
+    let c = t.put(0, "Clockwork Percussionist", 2);
+    let kill = |t: &mut T, id| { let i = t.0.idx(id).unwrap(); t.0.leave(i, crate::db::How::Destroy); t.0.settle() };
+    // on the opponent's turn: through the next one; on one's own: through the one after the opponent's
+    t.0.active = 1;
+    kill(&mut t, c);
+    assert_eq!(t.0.pl[0].exile[0].until, t.0.turn + 1);
+    t.0.active = 0;
+    let id = t.0.bf.iter().find(|m| m.ctrl == 0).unwrap().id;
+    kill(&mut t, id);
+    assert_eq!(t.0.pl[0].exile[1].until, t.0.turn + 2);
+}
+#[test]
+fn quirion_ranger_does_not_untap_an_opposing_creature() {
+    let mut t = T::duel("pelves", "pwhite");
+    let r = t.put(0, "Quirion Ranger", 1);
+    t.put(0, "Forest", 1);
+    let x = t.put(1, "Novice Inspector", 1);
+    let i = t.0.idx(x).unwrap();
+    t.0.bf[i].tapped = true;
+    t.use_act(r, 0);
+    assert!(t.at(x).tapped);
+}
+#[test]
+fn the_narrowest_counterspell_is_used() {
+    let mut t = T::duel("pburn", "pfaeries");
+    t.put(1, "Island", 3);
+    t.hand(1, "Counterspell");
+    t.hand(1, "Dispel");
+    let bolt = t.c("Lightning Bolt");
+    t.0.set = Box::leak(Box::new(Settings { counter: -99.0, ..Settings::default() }));
+    assert!(t.0.countered(0, bolt, 0, 0).is_some());
+    assert_eq!(t.0.pl[1].hand, vec![t.c("Counterspell")]);
+    // and against a deck without instants it is worth nothing
+    assert_eq!(T::duel("pelves", "pfaeries").0.reach(1, t.c("Dispel")), 0.0);
+}
+#[test]
+fn burn_that_kills_together_goes_to_the_face() {
+    let mut t = T::duel("pburn", "pwhite");
+    t.0.pl[1].life = 9;
+    t.put(1, "Leonardo, Big Brother", 1);
+    t.put(0, "Mountain", 3);
+    t.hand(0, "Lightning Bolt");
+    t.hand(0, "Lava Dart");
+    t.hand(0, "Fireblast");
+    t.0.pl[0].land_drops = 0;
+    // Bolt 3, Dart 1, Fireblast 4 for two Mountains, Dart again for the third
+    t.0.main_phase();
+    assert!(t.0.over);
+}
+#[test]
+fn a_ninja_waits_for_the_attack() {
+    let mut t = T::duel("pfaeries", "pwhite");
+    t.put(0, "Island", 4);
+    t.put(0, "Faerie Seer", 1);
+    t.hand(0, "Ninja of the Deep Hours");
+    t.0.pl[0].land_drops = 0;
+    t.0.finish_turn();
+    assert_eq!((t.n(0, "Ninja of the Deep Hours"), t.life(1)), (1, 18));
+}

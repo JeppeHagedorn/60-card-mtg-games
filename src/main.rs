@@ -41,6 +41,8 @@ fn real_main() -> Result<(), String> {
     };
     // --life-a: another weight of life for the first deck, to compare pilots
     let life_a = num("--life-a", "0")? as f32;
+    // --off: bits of the pilot's newer parts that the first deck goes without
+    let off = num("--off", "0")? as u32;
     let (seats, greedy, flat, land_count) = (mask("--mc")?, mask("--greedy")?, mask("--flat")?, mask("--land-count")?);
     let mc = (seats != 0).then_some(Mc { seats, rollouts: num("--rollouts", "48")? as u32, top: 4, rounds: num("--rounds", "2")? as u32 });
     let seed = num("--seed", "1")? as u64;
@@ -52,7 +54,7 @@ fn real_main() -> Result<(), String> {
         let mut g = Game::new(db, set, &order, seed);
         if log { g.log = Some(vec![]) }
         g.mc = mc.map(|m| Mc { seats: (0..n).fold(0, |a, s| a | ((m.seats >> rot[s] & 1) << s)), ..m });
-        for s in 0..n { g.pl[s].greedy = greedy >> rot[s] & 1 == 1; g.pl[s].flat = flat >> rot[s] & 1 == 1; g.pl[s].land_count = land_count >> rot[s] & 1 == 1; if life_a > 0.0 && rot[s] == 0 { g.pl[s].lw = life_a } }
+        for s in 0..n { g.pl[s].greedy = greedy >> rot[s] & 1 == 1; g.pl[s].flat = flat >> rot[s] & 1 == 1; g.pl[s].land_count = land_count >> rot[s] & 1 == 1; if life_a > 0.0 && rot[s] == 0 { g.pl[s].lw = life_a } if rot[s] == 0 { g.pl[s].off = off } }
         g.mulligans();
         g.play();
         (g, rot)
