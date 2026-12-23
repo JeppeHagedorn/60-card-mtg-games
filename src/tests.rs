@@ -1035,7 +1035,7 @@ fn the_web_interface_plays_the_same_games() {
     use serde_json::Value;
     let ask = |q: &str| serde_json::from_str::<Value>(&crate::web::answer(q)).unwrap();
     let m = ask(r#"{"cmd": "meta"}"#);
-    assert_eq!(m["decks"].as_array().unwrap().len(), 26);
+    assert_eq!(m["decks"].as_array().unwrap().len(), 27);
     let r = ask(r#"{"cmd": "run", "decks": ["green", "red"], "seed": 1, "n": 20}"#);
     assert_eq!(r["wins"][0].as_u64().unwrap() + r["wins"][1].as_u64().unwrap() + r["open"].as_u64().unwrap(), 20);
     // the same deck as a list of cards gives the same games

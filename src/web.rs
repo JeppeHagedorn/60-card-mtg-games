@@ -17,7 +17,7 @@ const CARDS: &str = include_str!("../data/cards.json");
 const POOL: &str = include_str!("../data/pool.json");
 const MULLIGANS: &str = include_str!("../data/mulligans.json");
 macro_rules! decks { ($($s:literal),*) => { [$(($s, include_str!(concat!("../data/decks/", $s, ".json")))),*] } }
-pub const DECKS: [(&str, &str); 26] = decks!["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "white2", "white3", "black2", "blue2", "bant2", "bant3", "ptron", "pblack",
+pub const DECKS: [(&str, &str); 27] = decks!["green", "red", "white", "black", "blue", "golgari", "orzhov", "izzet", "bant", "white2", "white3", "black2", "blue2", "bant2", "bant3", "golgari2", "ptron", "pblack",
     "pwhite", "pburn", "paffinity", "pelves", "pfaeries", "pterror", "prally", "pbogles", "paltar"];
 
 impl Game {

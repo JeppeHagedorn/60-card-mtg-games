@@ -17,7 +17,7 @@
   `DECKS` in `src/web.rs` and to `docs/matrix.json`, and run `tools/images.py`.
 - After any change in `docs/` run `python3 tools/stamp.py`: every file is loaded with `?v=...`, or browsers mix cached old files with new ones.
 - Formats are tabs: `"format"` in the deck file (none: beginner), `FORMATS` in `app.js`, one key each in `matrix.json`. Slugs without hyphens (the URL).
-- The page shows originals and adjusted decks side by side: `beginner.all` in `matrix.json` is one matrix of all 15 beginner decks; `ADJUSTED` in `app.js` pairs them.
+- The page shows originals and adjusted decks side by side: `beginner.all` in `matrix.json` is one matrix of all 16 beginner decks; `ADJUSTED` in `app.js` pairs them (`golgari2`: strong pilot 58 to 53, fast pilot 53 to 47).
   `docs/table.js` keeps one element per card and matches it between frames by id, else by name: check new frames by stepping and by jumping.
 - After a change that moves results, or for a new deck, run `duelsim hands` with all decks of that format again (it writes `data/mulligans.json`),
   and check it with `run DECK,DECK --land-count 2` (the old rule in seat 2).

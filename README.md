@@ -38,7 +38,7 @@ tournaments and the blue decks worse: the pilots look a play or a few turns ahea
 Faeries is among the most played decks in real life and near the bottom here. `paltar` won a tournament of 1,269 players and is below average here: against the fast decks it often dies before its loop is ready. Single games, without sideboards. Not included: the combo decks (Balustrade
 Spy, Ruby Storm), whose winning turn is a long chain that this pilot wouldn't find. `prally` has 61 cards, as registered.
 
-Variants: `white2` (White as listed on TappedOut), `white3` and `black2` (softer), `blue2`, `bant2` and `bant3` (stronger); see "A fairer field".
+Variants: `white2` (White as listed on TappedOut), `white3`, `black2` and `golgari2` (softer), `blue2`, `bant2` and `bant3` (stronger); see "A fairer field".
 
 ## Use
 ```
@@ -106,34 +106,35 @@ With it Izzet gains about 8 points, Golgari 5 and Red 3; White loses 6, Black an
 `white3` is White's TappedOut list with 2 Angelic Gift for 2 Veteran Swordsmith. `black2` has 2 Gorging Vulture
 and 2 Raise Dead for 2 Vampire Nighthawk and 2 Royal Assassin. `blue2` has 2 Cryptic Serpent for 2 Jalum Tome.
 `bant2` has 3 Wall of Blossoms and 3 Wall of Omens for 3 Portcullis Vine and 3 Jeskai Barricade; `bant3` also has
-4 Hover Barrier for 2 Resolute Watchdog and 2 Scatter to the Winds. Tables with `bant3`; all variants are in `docs/matrix.json`.
+4 Hover Barrier for 2 Resolute Watchdog and 2 Scatter to the Winds. `golgari2` has 2 Explorer's Scope for
+2 Sword of Vengeance: of ten small swaps tried the one that costs most. It is meant for the strong pilot (58 before, 53 after); the default one falls to 47. Tables with `bant3` and `golgari2`; all variants are in `docs/matrix.json`.
 Default pilot, 3,000 games per pair (±1.8 points):
 
-| | green | red | white3 | black2 | blue2 | golgari | orzhov | izzet | bant3 | mean |
+| | green | red | white3 | black2 | blue2 | golgari2 | orzhov | izzet | bant3 | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 59 | 51 | 38 | 53 | 48 | 52 | 67 | 52 | 52 |
-| red | 41 | - | 48 | 41 | 52 | 54 | 40 | 54 | 44 | 47 |
-| white3 | 49 | 52 | - | 57 | 52 | 55 | 53 | 62 | 54 | 54 |
-| black2 | 62 | 59 | 43 | - | 46 | 53 | 36 | 53 | 55 | 51 |
-| blue2 | 47 | 48 | 48 | 54 | - | 46 | 45 | 64 | 53 | 50 |
-| golgari | 52 | 46 | 45 | 47 | 54 | - | 56 | 51 | 68 | 52 |
-| orzhov | 48 | 60 | 47 | 64 | 55 | 44 | - | 54 | 52 | 53 |
-| izzet | 33 | 46 | 38 | 47 | 36 | 49 | 46 | - | 57 | 44 |
-| bant3 | 48 | 56 | 46 | 45 | 47 | 32 | 48 | 43 | - | 46 |
+| green | - | 59 | 51 | 38 | 53 | 52 | 52 | 67 | 52 | 53 |
+| red | 41 | - | 48 | 41 | 52 | 57 | 40 | 54 | 44 | 47 |
+| white3 | 49 | 52 | - | 57 | 52 | 59 | 53 | 62 | 54 | 55 |
+| black2 | 62 | 59 | 43 | - | 46 | 59 | 36 | 53 | 55 | 52 |
+| blue2 | 47 | 48 | 48 | 54 | - | 53 | 45 | 64 | 53 | 51 |
+| golgari2 | 48 | 43 | 41 | 41 | 47 | - | 49 | 44 | 61 | 47 |
+| orzhov | 48 | 60 | 47 | 64 | 55 | 51 | - | 54 | 52 | 54 |
+| izzet | 33 | 46 | 38 | 47 | 36 | 56 | 46 | - | 57 | 45 |
+| bant3 | 48 | 56 | 46 | 45 | 47 | 39 | 48 | 43 | - | 46 |
 
 The same with Monte Carlo on both sides, 1,000 games per pair (±3 points):
 
-| | green | red | white3 | black2 | blue2 | golgari | orzhov | izzet | bant3 | mean |
+| | green | red | white3 | black2 | blue2 | golgari2 | orzhov | izzet | bant3 | mean |
 |---|---|---|---|---|---|---|---|---|---|---|
-| green | - | 52 | 50 | 32 | 50 | 44 | 44 | 62 | 43 | 47 |
-| red | 48 | - | 53 | 49 | 56 | 52 | 47 | 46 | 48 | 50 |
-| white3 | 50 | 47 | - | 52 | 51 | 45 | 47 | 50 | 46 | 49 |
-| black2 | 68 | 51 | 48 | - | 48 | 47 | 30 | 44 | 58 | 49 |
-| blue2 | 50 | 44 | 49 | 52 | - | 35 | 42 | 50 | 47 | 46 |
-| golgari | 56 | 48 | 55 | 53 | 65 | - | 62 | 53 | 68 | 57 |
-| orzhov | 56 | 53 | 53 | 70 | 58 | 38 | - | 43 | 50 | 53 |
-| izzet | 38 | 54 | 50 | 56 | 50 | 47 | 57 | - | 60 | 52 |
-| bant3 | 57 | 52 | 54 | 42 | 53 | 32 | 50 | 40 | - | 48 |
+| green | - | 52 | 50 | 32 | 50 | 46 | 44 | 62 | 43 | 47 |
+| red | 48 | - | 53 | 49 | 56 | 57 | 47 | 46 | 48 | 51 |
+| white3 | 50 | 47 | - | 52 | 51 | 46 | 47 | 50 | 46 | 49 |
+| black2 | 68 | 51 | 48 | - | 48 | 50 | 30 | 44 | 58 | 50 |
+| blue2 | 50 | 44 | 49 | 52 | - | 45 | 42 | 50 | 47 | 47 |
+| golgari2 | 54 | 43 | 54 | 50 | 55 | - | 54 | 46 | 67 | 53 |
+| orzhov | 56 | 53 | 53 | 70 | 58 | 46 | - | 43 | 50 | 53 |
+| izzet | 38 | 54 | 50 | 56 | 50 | 54 | 57 | - | 60 | 52 |
+| bant3 | 57 | 52 | 54 | 42 | 53 | 33 | 50 | 40 | - | 48 |
 
 `data/pool.json` lists more cards from the maybeboards that are described and can be tried on the web page.
 
