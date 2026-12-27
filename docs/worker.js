@@ -1,7 +1,7 @@
 // One engine per worker. A crash of the engine is reported and the next request gets a fresh one.
 let engine = null, bytes = null;
 async function start() {
-  bytes ??= await WebAssembly.compileStreaming(fetch("engine.wasm?v=057b22a42c")).catch(async () => WebAssembly.compile(await (await fetch("engine.wasm?v=057b22a42c")).arrayBuffer()));
+  bytes ??= await WebAssembly.compileStreaming(fetch("engine.wasm?v=1ec91cc654")).catch(async () => WebAssembly.compile(await (await fetch("engine.wasm?v=1ec91cc654")).arrayBuffer()));
   engine = (await WebAssembly.instantiate(bytes, {})).exports;
 }
 async function call(q) {
