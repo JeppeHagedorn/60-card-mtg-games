@@ -79,7 +79,7 @@ details summary { cursor: pointer; color: var(--ink2); }
 .controls input[type=number] { width: 7em; }
 #status, #wstatus { color: var(--ink2); }
 
-.pip { display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; border-radius: 50%; font-size: .74rem; font-weight: 700; background: #cfcac4; color: #191919; margin-left: 2px; line-height: 1; }
+.pip { font-family: system-ui, sans-serif; display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; border-radius: 50%; font-size: .74rem; font-weight: 700; background: #cfcac4; color: #191919; margin-left: 2px; line-height: 1; }
 .pip.W { background: #f5edc4; } .pip.U { background: #a9d4f2; } .pip.B { background: #a9a2a0; } .pip.R { background: #f2a78f; } .pip.G { background: #9fd1ae; }
 
 .score { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; }
